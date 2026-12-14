@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Jettison.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="SigningThumbprint" Value="$(SigningThumbprint)" />
+    <InternalsVisibleTo Include="Jettison.Core.Tests" />
+  </ItemGroup>
+</Project>

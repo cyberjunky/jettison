@@ -1,0 +1,29 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build Jettison.slnx -c Release -p:Platform=x64
+
+      - name: Build Setup
+        run: dotnet build src/Jettison.Setup -c Release
+
+      - name: Test
+        run: dotnet test --project tests/Jettison.Core.Tests -c Release -p:Platform=x64

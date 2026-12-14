@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    JettisonSetup.exe: a small installer for the release page. It targets .NET Framework 4.8, which is part
+    of Windows 10 (2004 and later) and 11, so one small file runs on x64 and ARM64 without installing anything first.
+    Not in Jettison.slnx; publish.ps1 -Package builds and signs it.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <TargetPlatformMinVersion />
+    <SupportedOSPlatformVersion />
+    <RuntimeIdentifiers />
+    <Platforms>AnyCPU</Platforms>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>JettisonSetup</AssemblyName>
+    <RootNamespace>Jettison.Setup</RootNamespace>
+    <AssemblyTitle>Jettison Setup</AssemblyTitle>
+    <Description>Jettison Setup</Description>
+    <DebugType>none</DebugType>
+    <ApplicationIcon>..\Jettison.App\Assets\AppIcon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Debug builds run without the administrator prompt, to test with a folder instead of GitHub and Program Files. -->
+    <ApplicationManifest Condition="'$(Configuration)' == 'Debug'">app.debug.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="SigningThumbprint" Value="$(SigningThumbprint)" />
+    <Using Include="System.IO" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Web" />
+    <Reference Include="System.Web.Extensions" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Resource Include="..\Jettison.App\Assets\AppIcon.png" Link="AppIcon.png" />
+  </ItemGroup>
+</Project>

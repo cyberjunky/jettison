@@ -1,0 +1,67 @@
+name: Release
+
+# Push a tag that matches <Version> in Directory.Build.props, e.g.  git tag v0.1.0 && git push origin v0.1.0
+# Needs the secrets SIGNING_PFX and SIGNING_PASSWORD (new-certificate.ps1 -GitHub).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Check the version
+        id: version
+        shell: powershell
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match <Version>$version</Version> in Directory.Build.props." }
+          $notes = [regex]::Match((Get-Content CHANGELOG.md -Raw -Encoding utf8), "(?ms)^## \[$([regex]::Escape($version))\][^\n]*\n(.*?)(?=^## \[|\z)").Groups[1].Value.Trim()
+          if (-not $notes) { throw "CHANGELOG.md has no section for $version." }
+          $install = "### Install or update`n`nDownload **JettisonSetup.exe** below and open it. If Windows shows *Windows protected your PC*, click **More info** and then **Run anyway**: Jettison is signed with its own certificate, which Windows does not know. You do not need the other files.`n`n"
+          [IO.File]::WriteAllText("$env:RUNNER_TEMP\notes.md", $install + $notes)
+          [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "version=$version`n")
+
+      - name: Build and test
+        shell: powershell
+        run: ./publish.ps1 -Runtime all
+
+      - name: Import the signing certificate
+        shell: powershell
+        env:
+          SIGNING_PFX: ${{ secrets.SIGNING_PFX }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if (-not $env:SIGNING_PFX) { throw 'The SIGNING_PFX secret is not set.' }
+          $file = Join-Path $env:RUNNER_TEMP 'signing.pfx'
+          [IO.File]::WriteAllBytes($file, [Convert]::FromBase64String($env:SIGNING_PFX))
+          $password = ConvertTo-SecureString $env:SIGNING_PASSWORD.Trim() -AsPlainText -Force
+          Import-PfxCertificate -FilePath $file -CertStoreLocation Cert:\CurrentUser\My -Password $password | Out-Null
+          Remove-Item $file
+
+      - name: Package
+        shell: powershell
+        run: ./package.ps1 -Runtime all
+
+      - name: Publish the release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = @('artifacts/JettisonSetup.exe') + @(Get-ChildItem artifacts -File -Filter "Jettison-${{ steps.version.outputs.version }}-*").FullName
+          gh release create $env:GITHUB_REF_NAME $files --title "Jettison ${{ steps.version.outputs.version }}" --notes-file "$env:RUNNER_TEMP\notes.md"
+          if ($LASTEXITCODE -ne 0) { throw 'The release could not be published.' }
+
+      - name: Remove the signing certificate
+        if: always()
+        shell: powershell
+        run: Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq 'CN=Jettison self-signed' | ForEach-Object { Remove-Item -Path "Cert:\CurrentUser\My\$($_.Thumbprint)" -DeleteKey }

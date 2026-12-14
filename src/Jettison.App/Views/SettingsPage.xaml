@@ -1,0 +1,112 @@
+<Page x:Class="Jettison.App.Views.SettingsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ScrollViewer>
+    <Grid>
+      <StackPanel Padding="{StaticResource PagePadding}" MaxWidth="{StaticResource ContentMaxWidth}" HorizontalAlignment="Stretch">
+        <TextBlock Text="Settings" Style="{StaticResource PageHeaderStyle}" />
+
+        <TextBlock Text="Backup before cleaning" Style="{StaticResource SectionHeaderStyle}" />
+        <Border Style="{StaticResource CardStyle}">
+          <StackPanel Spacing="12">
+            <RadioButtons x:Name="FileBackup" Header="Files" SelectionChanged="OnChanged">
+              <RadioButton Content="Back up everything that does not come back by itself (recommended)" />
+              <RadioButton Content="Back up everything, also temporary files and caches" />
+              <RadioButton Content="Do not back up files" />
+            </RadioButtons>
+            <TextBlock Style="{StaticResource SecondaryTextStyle}"
+                       Text="Temporary files and caches are made again by Windows and your apps, so a backup only costs time and space. The Recycle Bin cannot be backed up." />
+            <ToggleSwitch x:Name="RegistryBackup" Header="Back up registry entries" Toggled="OnChanged" />
+            <NumberBox x:Name="KeepDays" Header="Keep backups for (days)" Minimum="1" Maximum="3650" SpinButtonPlacementMode="Inline" Width="220" HorizontalAlignment="Left" ValueChanged="OnNumberChanged" />
+            <TextBlock x:Name="BackupFolder" Style="{StaticResource SecondaryTextStyle}" IsTextSelectionEnabled="True" />
+          </StackPanel>
+        </Border>
+
+        <TextBlock Text="Age" Style="{StaticResource SectionHeaderStyle}" />
+        <Border Style="{StaticResource CardStyle}">
+          <StackPanel Spacing="12">
+            <NumberBox x:Name="TempDays" Header="Temporary files must be older than (days)" Minimum="1" Maximum="365" SpinButtonPlacementMode="Inline" Width="280" HorizontalAlignment="Left" ValueChanged="OnNumberChanged" />
+            <NumberBox x:Name="LogDays" Header="Logs must be older than (days)" Minimum="1" Maximum="3650" SpinButtonPlacementMode="Inline" Width="280" HorizontalAlignment="Left" ValueChanged="OnNumberChanged" />
+            <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="Newer files can still be needed by a program that is running or being installed. Changes apply to the next scan." />
+          </StackPanel>
+        </Border>
+
+        <TextBlock Text="Never clean" Style="{StaticResource SectionHeaderStyle}" />
+        <Border Style="{StaticResource CardStyle}">
+          <StackPanel Spacing="12">
+            <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="These folders and files are never touched. Your documents, pictures, downloads and Windows itself are always protected." />
+            <ItemsControl x:Name="Exclusions">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{x:Bind}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind}" />
+                    <Button Grid.Column="1" Style="{StaticResource SubtleButtonStyle}" Padding="8" Tag="{x:Bind}" Click="OnRemoveExclusion" AutomationProperties.Name="Remove from this list" ToolTipService.ToolTip="Remove from this list">
+                      <FontIcon Glyph="&#xE711;" FontSize="12" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Content="Add a folder" Click="OnAddExclusion" />
+          </StackPanel>
+        </Border>
+
+        <TextBlock Text="Updates" Style="{StaticResource SectionHeaderStyle}" />
+        <Border Style="{StaticResource CardStyle}">
+          <StackPanel Spacing="12">
+            <ToggleSwitch x:Name="UpdatesSwitch" Header="Check for updates every day" Toggled="OnChanged" />
+            <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="0,-6,0,0"
+                       Text="Asks GitHub for the latest version while the app is open, and tells you on Home. Nothing is installed without asking." />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button x:Name="CheckUpdatesButton" Content="Check for updates" Click="OnCheckUpdates" />
+              <TextBlock x:Name="UpdatesText" Style="{StaticResource SecondaryTextStyle}" VerticalAlignment="Center" />
+              <ProgressRing x:Name="UpdatesBusy" IsActive="False" Width="20" Height="20" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <TextBlock Text="About" Style="{StaticResource SectionHeaderStyle}" />
+        <Border Style="{StaticResource CardStyle}">
+          <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Image Source="ms-appx:///Assets/AppIcon.png" Width="48" Height="48" VerticalAlignment="Top" />
+            <StackPanel Grid.Column="1" Spacing="4">
+              <TextBlock Text="Jettison" Style="{StaticResource BodyStrongTextBlockStyle}" />
+              <TextBlock x:Name="VersionText" Style="{StaticResource SecondaryTextStyle}" IsTextSelectionEnabled="True" />
+              <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="Cleans temporary files, old logs, leftovers of removed programs and dead registry entries. It only uses the internet to look for updates." />
+              <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="Copyright © 2026 cyberjunky · MIT License" Margin="0,8,0,0" />
+              <StackPanel Orientation="Horizontal" Spacing="16">
+                <HyperlinkButton Content="Release notes" Click="OnShowReleaseNotes" Padding="0" />
+                <HyperlinkButton Content="License" Click="OnShowLicense" Padding="0" />
+                <HyperlinkButton Content="Source code" NavigateUri="https://github.com/cyberjunky/jettison" Padding="0" />
+              </StackPanel>
+              <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="0,8,0,0"
+                         Text="Jettison is free. If it gave you back some disk space, consider supporting its development:" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Click="OnDonatePayPal">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xEB51;" FontSize="14" />
+                    <TextBlock Text="Donate via PayPal" />
+                  </StackPanel>
+                </Button>
+                <Button Click="OnSponsorGitHub">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE734;" FontSize="14" />
+                    <TextBlock Text="Sponsor on GitHub" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</Page>

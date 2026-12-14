@@ -1,0 +1,13 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="ARM64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/Jettison.App/Jettison.App.csproj" />
+    <Project Path="src/Jettison.Core/Jettison.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Jettison.Core.Tests/Jettison.Core.Tests.csproj" />
+  </Folder>
+</Solution>
