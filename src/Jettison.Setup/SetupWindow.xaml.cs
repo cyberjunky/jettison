@@ -12,20 +12,16 @@ public partial class SetupWindow : Window
 {
     private readonly CancellationTokenSource _cts = new();
     private readonly bool _dark = UsesDarkMode();
-    private readonly string _failure;
-    private readonly Func<Task> _first;
     private Func<Task>? _next;
     private Release? _release;
     private bool _installing;
 
-    public SetupWindow(bool uninstall)
+    public SetupWindow()
     {
         InitializeComponent();
         ApplyColors();
-        _failure = uninstall ? "Jettison could not be removed completely." : "Jettison could not be installed.";
-        _first = uninstall ? AskUninstallAsync : CheckAsync;
         ShowStep("Jettison", "Disk and registry cleaner for Windows", null, null);
-        Loaded += async (_, _) => await RunAsync(_first);
+        Loaded += async (_, _) => await RunAsync(CheckAsync);
     }
 
     private void ShowStep(string heading, string body, string? action, Func<Task>? next, string close = "Cancel", string? details = null)
@@ -68,7 +64,7 @@ public partial class SetupWindow : Window
         catch (Exception ex)
         {
             if (_cts.IsCancellationRequested) return;
-            ShowStep("That did not work", _failure, "Try again", _first, "Close",
+            ShowStep("That did not work", "Jettison could not be installed.", "Try again", CheckAsync, "Close",
                 ex is SetupException ? ex.Message : ex.GetBaseException().Message);
         }
         finally { _installing = false; }
@@ -84,12 +80,16 @@ public partial class SetupWindow : Window
 
         if (installed is not null && installed >= latest)
             ShowStep("Jettison is up to date", $"Version {installed} is installed on this computer.", "Start Jettison", StartAsync, "Close");
+        else if (Installer.SignedInAsSomeoneElse(out string user))
+            ShowStep("Use your own account", $"You are signed in as {user}, but the Windows prompt was confirmed by {Environment.UserName}. " +
+                $"Windows would install Jettison for {Environment.UserName} only.\n\n" +
+                "Sign in to Windows with an administrator account and run Setup again.", null, null, "Close");
         else if (installed is not null)
             ShowStep($"Update Jettison to {latest}", $"Version {installed} is installed now. Your settings and backups are kept.\n\n" +
                 "Jettison is closed if it is open.", "Update", InstallAsync);
         else
             ShowStep($"Install Jettison {latest}", "Finds temporary files, old logs, leftovers of removed programs and dead registry entries.\n\n" +
-                "Setup downloads about 80 MB and installs Jettison for everyone who uses this computer.", "Install", InstallAsync);
+                "Setup downloads about 80 MB and installs the app.", "Install", InstallAsync);
     }
 
     private async Task InstallAsync()
@@ -97,7 +97,7 @@ public partial class SetupWindow : Window
         ActionButton.IsEnabled = false;
         ShowProgress("Downloading", 0);
         int shown = 0;
-        byte[] package = await Installer.DownloadAsync(_release!, p =>
+        using var download = await Installer.DownloadAsync(_release!, p =>
         {
             if (Interlocked.Exchange(ref shown, p) == p) return;
             _ = Dispatcher.InvokeAsync(() =>
@@ -109,27 +109,8 @@ public partial class SetupWindow : Window
         _installing = true;
         CloseButton.IsEnabled = false;   // Windows is changing the system now
         ShowProgress("Installing", null);
-        await Task.Run(() => Installer.Install(package, _release!.Version));
+        await Task.Run(() => Installer.Install(download));
         ShowStep("Jettison is installed", "You find it in Start. A scan only looks: nothing is removed until you choose Clean.", "Start Jettison", StartAsync, "Close");
-    }
-
-    private Task AskUninstallAsync()
-    {
-        ShowStep("Remove Jettison?", "The program is removed from this computer.", "Remove", UninstallAsync);
-        RemoveData.Visibility = Visibility.Visible;
-        return Task.CompletedTask;
-    }
-
-    private async Task UninstallAsync()
-    {
-        bool data = RemoveData.IsChecked == true;
-        ActionButton.IsEnabled = false;
-        RemoveData.Visibility = Visibility.Collapsed;
-        _installing = true;
-        CloseButton.IsEnabled = false;
-        ShowProgress("Removing", null);
-        await Task.Run(() => Installer.Uninstall(data));
-        ShowStep("Jettison is removed", data ? "Your settings and backups are removed too." : "Your settings and backups are kept.", null, null, "Close");
     }
 
     private async Task StartAsync()

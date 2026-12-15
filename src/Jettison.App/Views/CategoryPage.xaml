@@ -13,10 +13,23 @@
         <RowDefinition Height="Auto" />
         <RowDefinition Height="*" />
       </Grid.RowDefinitions>
-      <StackPanel>
-        <TextBlock x:Name="Header" Style="{StaticResource PageHeaderStyle}" />
-        <TextBlock x:Name="Intro" Style="{StaticResource SecondaryTextStyle}" FontSize="14" />
-      </StackPanel>
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Button Style="{StaticResource SubtleButtonStyle}" Width="40" Height="40" Padding="0" VerticalAlignment="Top" Click="OnBack"
+                AutomationProperties.Name="Back" ToolTipService.ToolTip="Back (Alt+Left)">
+          <FontIcon Glyph="&#xE72B;" FontSize="16" />
+          <Button.KeyboardAccelerators>
+            <KeyboardAccelerator Key="Left" Modifiers="Menu" />
+          </Button.KeyboardAccelerators>
+        </Button>
+        <StackPanel Grid.Column="1">
+          <TextBlock x:Name="Header" Style="{StaticResource PageHeaderStyle}" />
+          <TextBlock x:Name="Intro" Style="{StaticResource SecondaryTextStyle}" FontSize="14" />
+        </StackPanel>
+      </Grid>
       <Grid Grid.Row="1" ColumnSpacing="12">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" />

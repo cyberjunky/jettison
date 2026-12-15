@@ -2,7 +2,7 @@
   <!--
     JettisonSetup.exe: a small installer for the release page. It targets .NET Framework 4.8, which is part
     of Windows 10 (2004 and later) and 11, so one small file runs on x64 and ARM64 without installing anything first.
-    Not in Jettison.slnx; publish.ps1 -Package builds and signs it.
+    Not in Jettison.slnx; msix.ps1 -Setup builds and signs it.
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -21,7 +21,7 @@
     <DebugType>none</DebugType>
     <ApplicationIcon>..\Jettison.App\Assets\AppIcon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Debug builds run without the administrator prompt, to test with a folder instead of GitHub and Program Files. -->
+    <!-- Debug builds run without the administrator prompt, to look at the window and test the download. -->
     <ApplicationManifest Condition="'$(Configuration)' == 'Debug'">app.debug.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Jettison.App.Services;
 using Jettison.Core.Sys;
 using Microsoft.UI.Dispatching;
@@ -8,7 +9,7 @@ using Microsoft.Windows.AppLifecycle;
 
 namespace Jettison.App;
 
-public static class Program
+public static partial class Program
 {
     /// <summary>Debug builds only (--demo &lt;folder&gt;): a made-up PC, for screenshots and for trying things out.</summary>
     public static string? DemoDirectory { get; private set; }
@@ -66,12 +67,28 @@ public static class Program
     }
 #endif
 
-    /// <summary>Starts this exe again through UAC. Returns false if the user declined.</summary>
+    private const int AppModelErrorNoPackage = 15700;
+
+    [LibraryImport("kernel32.dll")]
+    private static partial int GetCurrentPackageFullName(ref uint length, nint name);
+
+    /// <summary>The installed app is started by its alias, so that it keeps its package identity; a development build by its exe.</summary>
+    private static string LaunchPath
+    {
+        get
+        {
+            uint length = 0;
+            return GetCurrentPackageFullName(ref length, 0) == AppModelErrorNoPackage ? Environment.ProcessPath!
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "Jettison.exe");
+        }
+    }
+
+    /// <summary>Starts this app again through UAC. Returns false if the user declined.</summary>
     public static bool RelaunchElevated()
     {
         try
         {
-            Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true, Verb = "runas" });
+            Process.Start(new ProcessStartInfo(LaunchPath) { UseShellExecute = true, Verb = "runas" });
             return true;
         }
         catch (Win32Exception) { return false; }   // ERROR_CANCELLED

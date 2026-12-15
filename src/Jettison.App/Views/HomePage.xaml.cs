@@ -85,6 +85,7 @@ public sealed partial class HomePage : Page
             var waiting = result.Selected.Where(f => _session.WaitsFor(f) is not null).ToList();
             int entries = ready.OfType<RegistryFinding>().Count();
             int files = ready.Where(f => f is not RegistryFinding).Sum(f => Math.Max(1, f.Count));
+            string kind = ready.Any(f => f is DockerFinding) ? "item" : "file";
             bool cleaned = _session.LastReport is { Cancelled: false };
             string wait = waiting.Count == 0 ? ""
                 : $"{Format.Bytes(waiting.Sum(f => f.Size))} more can be cleaned when you close {ProgramNames.Join(waiting.Select(f => _session.WaitsFor(f)!))}.";
@@ -95,9 +96,9 @@ public sealed partial class HomePage : Page
             string chosen = (files, entries) switch
             {
                 (0, 0) => waiting.Count > 0 ? "" : cleaned ? "Everything you selected is done." : "Look at the items below to select something.",
-                (_, 0) => $"{Format.Count(files, "file")} selected.",
+                (_, 0) => $"{Format.Count(files, kind)} selected.",
                 (0, _) => "",
-                _ => $"{Format.Count(files, "file")} and {Format.Count(entries, "registry entry", "registry entries")} selected.",
+                _ => $"{Format.Count(files, kind)} and {Format.Count(entries, "registry entry", "registry entries")} selected.",
             };
             IdleText.Text = string.Join(" ", new[] { chosen, wait }.Where(t => t.Length > 0));
             ScanButton.Content = "Scan again";
@@ -111,7 +112,7 @@ public sealed partial class HomePage : Page
         if (result is not null)
             Areas.ItemsSource = new[]
             {
-                Area("files", CleanArea.Files, "Junk files", "Temporary files, caches, logs and the Recycle Bin", ""),
+                Area("files", CleanArea.Files, "Junk files", "Temporary files, caches, logs, Docker and the Recycle Bin", ""),
                 Area("leftovers", CleanArea.Leftovers, "Leftovers", "Folders and shortcuts of programs that are gone", ""),
                 Area("registry", CleanArea.Registry, "Registry", "Entries that point to files that do not exist", ""),
             };
@@ -137,6 +138,7 @@ public sealed partial class HomePage : Page
         ReportInfo.Message = $"{Format.Count(report.Removed, "item")} removed, {Format.Bytes(report.BytesFreed)} freed."
             + (report.Skipped > 0 ? $" {Format.Count(report.Skipped, "item")} stayed, mostly because Windows or a program is using them. That is normal; the log has the details." : "")
             + (report.BackupFolder is not null ? " You can restore from Backups." : "")
+            + (report.Done.Any(f => f is DockerFinding) ? " Docker can use the space it freed again, but its disk file on this PC may stay as large as it is." : "")
             + (report.Done.Any(f => f is RegistryFinding) ? " Windows can keep using some removed registry entries until you restart." : "");
     }
 
@@ -161,7 +163,7 @@ public sealed partial class HomePage : Page
         {
             try
             {
-                if (drive.DriveType != DriveType.Fixed || !drive.IsReady || drive.TotalSize == 0) continue;
+                if (!LocalDisk.Is(drive) || drive.TotalSize == 0) continue;
                 double used = 100.0 * (drive.TotalSize - drive.TotalFreeSpace) / drive.TotalSize;
                 string label = drive.VolumeLabel.Length > 0 ? drive.VolumeLabel : "Local disk";
                 items.Add(new DriveItem($"{label} ({drive.Name.TrimEnd('\\')})", $"{Format.Bytes(drive.TotalFreeSpace)} free of {Format.Bytes(drive.TotalSize)}", used, used > 90));

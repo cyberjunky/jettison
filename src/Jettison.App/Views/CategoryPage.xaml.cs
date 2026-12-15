@@ -27,7 +27,7 @@ public sealed partial class FindingItem(Finding finding) : ObservableObject
     public Visibility ReasonVisibility => Ui.VisibleIf(Reason.Length > 0);
     public bool CanSelect => CleanSession.CanClean(Finding);
     public string Size => Finding is RegistryFinding ? "" : Format.Bytes(Finding.Size);
-    public string Count => Finding is RegistryFinding ? "" : Format.Count(Finding.Count, "file");
+    public string Count => Finding is RegistryFinding or DockerFinding ? "" : Format.Count(Finding.Count, "file");
     public Visibility FileVisibility => Ui.VisibleIf(Finding is FileFinding);
 
     public bool IsSelected
@@ -114,6 +114,8 @@ public sealed partial class CategoryPage : Page
         var item = (FindingItem)e.ClickedItem;
         item.IsSelected = !item.IsSelected;
     }
+
+    private void OnBack(object sender, RoutedEventArgs e) => App.Current.MainWindow!.GoBack();
 
     private void OnSearch(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args) => Filter();
 

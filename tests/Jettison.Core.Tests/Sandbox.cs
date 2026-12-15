@@ -15,12 +15,12 @@ internal sealed class Sandbox : IDisposable
     private const string Parent = @"Software\JettisonTests";
     private readonly string _key = $@"{Parent}\{Guid.NewGuid():N}";
 
-    public Sandbox(bool elevated = true)
+    public Sandbox(bool elevated = true, DockerEngine? docker = null)
     {
         string folder = Path.Combine(Path.GetTempPath(), "JettisonTests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         Root = FileSystem.Resolve(folder)!;
-        Context = CleanContext.ForSandbox(Path.Combine(Root, "pc"), _key, Settings, elevated);
+        Context = CleanContext.ForSandbox(Path.Combine(Root, "pc"), _key, Settings, elevated, docker);
         foreach (string v in (string[])["TEMP", "LOCALAPPDATA", "APPDATA", "LOCALLOW", "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "WINDIR", "STARTMENU", "DESKTOP"])
             Directory.CreateDirectory(Context[v]);
         Backups = BackupStore.ForFolder(Path.Combine(Root, "backups"));

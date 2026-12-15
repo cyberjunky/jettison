@@ -16,38 +16,44 @@ internal static class Program
         // Setup runs elevated from the Downloads folder: never load a DLL that lies next to it.
         SetDefaultDllDirectories(LoadLibrarySearchSystem32);
         System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
-        bool Has(string name) => args.Contains(name, StringComparer.OrdinalIgnoreCase);
-        bool uninstall = Has("/uninstall");
 #if DEBUG
-        // --test <folder>: releases come from <folder>\release, and the folder stands in for this computer.
-        int test = Array.IndexOf(args, "--test");
-        if (test >= 0) Installer.TestFolder = args[test + 1];
-        if (test < 0) { MessageBox.Show("Debug builds of Setup need --test <folder>."); return 1; }
+        if (args.Contains("--check")) return Check();
+        if (args.Length >= 2 && args[0] == "--pretend") Installer.Pretend = args[1];
 #endif
-        if (Has("/quiet")) return Quiet(uninstall);
-        new Application().Run(new SetupWindow(uninstall));
+        if (args.Contains("/quiet", StringComparer.OrdinalIgnoreCase)) return Quiet();
+        new Application().Run(new SetupWindow());
         return 0;
     }
 
-    /// <summary>Without a window, for winget and scripts. 0 means success; the user's settings and backups always stay.</summary>
-    private static int Quiet(bool uninstall)
+    /// <summary>Installs or updates without a window, for scripts. 0 means success.</summary>
+    private static int Quiet()
     {
         try
         {
-            if (uninstall) { Installer.Uninstall(removeData: false); return 0; }
             var release = Task.Run(() => Installer.FindLatestAsync(CancellationToken.None)).GetAwaiter().GetResult();
             if (Installer.InstalledVersion() is { } installed && installed >= release.Version) return 0;
-            byte[] package = Task.Run(() => Installer.DownloadAsync(release, _ => { }, CancellationToken.None)).GetAwaiter().GetResult();
-            Installer.Install(package, release.Version);
+            using var download = Task.Run(() => Installer.DownloadAsync(release, _ => { }, CancellationToken.None)).GetAwaiter().GetResult();
+            Installer.Install(download);
             return 0;
         }
-        catch (Exception ex)
-        {
-            Console.Error.WriteLine(ex.Message);
-#if DEBUG
-            File.WriteAllText(Path.Combine(Installer.TestFolder!, "error.txt"), ex.ToString());
-#endif
-            return 1;
-        }
+        catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
     }
+
+#if DEBUG
+    /// <summary>Downloads and checks the latest release without changing anything; writes the result to a file.</summary>
+    private static int Check()
+    {
+        string log = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "check.txt");
+        try
+        {
+            var release = Installer.FindLatestAsync(CancellationToken.None).GetAwaiter().GetResult();
+            int last = -1;
+            using var download = Installer.DownloadAsync(release, p => last = p, CancellationToken.None).GetAwaiter().GetResult();
+            File.WriteAllText(log, $"ok: {release.Version} {Path.GetFileName(download.Package)} {new FileInfo(download.Package).Length} bytes, " +
+                $"progress {last}%, installed {Installer.InstalledVersion()}, other account: {Installer.SignedInAsSomeoneElse(out _)}");
+            return 0;
+        }
+        catch (Exception ex) { File.WriteAllText(log, ex.ToString()); return 1; }
+    }
+#endif
 }

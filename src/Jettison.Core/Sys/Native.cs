@@ -40,6 +40,9 @@ internal static unsafe partial class Native
     [LibraryImport("kernel32.dll", EntryPoint = "GetFileAttributesW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     public static partial uint GetFileAttributes(string name);
 
+    [LibraryImport("kernel32.dll", EntryPoint = "QueryDosDeviceW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    public static partial uint QueryDosDevice(string name, char* target, uint length);
+
     [StructLayout(LayoutKind.Sequential)]
     public struct SHQUERYRBINFO { public uint cbSize; public long Size, Count; }
 

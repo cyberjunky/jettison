@@ -6,7 +6,7 @@
     <!-- Shown in Task Manager and the file's properties. -->
     <AssemblyTitle>Jettison</AssemblyTitle>
     <UseWinUI>true</UseWinUI>
-    <!-- Not packaged: Windows redirects the AppData folder of packaged apps, and this app needs to see the real one. -->
+    <!-- msix.ps1 makes the package, with a manifest that gives the app the real AppData folder instead of a private one. -->
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <ApplicationManifest>app.manifest</ApplicationManifest>

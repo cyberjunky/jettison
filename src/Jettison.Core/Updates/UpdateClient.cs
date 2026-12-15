@@ -11,7 +11,6 @@ public sealed record UpdateRelease(Version Version, string? SetupUrl);
 public static class UpdateClient
 {
     private const string Repository = "cyberjunky/jettison", SetupName = "JettisonSetup.exe";
-    public const string ReleasePage = $"https://github.com/{Repository}/releases/latest";
 
     private static readonly HttpClient Http = CreateClient();
 

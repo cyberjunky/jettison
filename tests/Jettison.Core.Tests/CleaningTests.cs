@@ -420,6 +420,16 @@ public class CleaningTests
     // ------------------------------------------------------------------ finding the target of a command
 
     [TestMethod]
+    [DataRow(@"\Device\HarddiskVolume3", false)]
+    [DataRow(@"\Device\Volume{042dcf0d-1a89-3c45-87b7-1a3469d2a54b}", true)]   // Google Drive
+    [DataRow(@"\??\C:\Projects", true)]   // SUBST
+    public void MadeUpDrivesAreNotDisks(string device, bool expected)
+    {
+        Assert.AreEqual(expected, LocalDisk.IsVirtual(device));
+        Assert.IsTrue(LocalDisk.Is(new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory)!)));
+    }
+
+    [TestMethod]
     public void CommandLinesAreUnderstood()
     {
         using var pc = new Sandbox();

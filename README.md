@@ -25,11 +25,11 @@
 
 Download **JettisonSetup.exe** from the [latest release](https://github.com/cyberjunky/jettison/releases/latest) and open it. If Windows shows *Windows protected your PC*, click **More info** and then **Run anyway**: Jettison is signed with its own certificate, which Windows does not know.
 
-Setup asks for administrator rights, downloads the version for your computer (x64 or ARM64), checks its signature and installs it in Program Files. Nothing else needs to be installed.
+Setup asks for administrator rights, downloads the version for your computer (x64 or ARM64), checks its signature, trusts the certificate and installs the package. Nothing else needs to be installed. Run it from an account that is an administrator: Windows installs the app for the account that confirms the prompt.
 
 - **Update:** use *Settings → Updates → Check for updates*, or open Setup again. With *Check for updates every day* (off by default) Jettison tells you about a new version on *Home*. It never installs anything by itself.
-- **Remove:** use *Settings → Apps* in Windows. Your settings and backups stay, unless you choose to delete them too.
-- **Scripts:** `JettisonSetup.exe /quiet` installs or updates without a window, and `/uninstall /quiet` removes.
+- **Remove:** use *Settings → Apps* in Windows. Your settings and backups stay in `%LocalAppData%\Jettison` and `%ProgramData%\Jettison`; delete those folders if you do not need them any more.
+- **Scripts:** `JettisonSetup.exe /quiet` installs or updates without a window.
 
 ## What it cleans
 
@@ -42,6 +42,8 @@ Setup asks for administrator rights, downloads the version for your computer (x6
 | **Web browsers** | Caches of Edge, Chrome, Brave, Vivaldi, Opera, Chromium and Firefox. Never history, cookies or passwords. | Yes |
 | **Apps** | Caches of desktop apps (Discord, Slack, Visual Studio Code and others), installers left by updaters, Steam, Epic Games, Adobe | Yes |
 | **Developer tools** | Download and build caches of npm, NuGet, pip, Yarn, pnpm, Gradle, Cargo, Go and Visual Studio | No |
+| **Docker** | Stopped containers, untagged and unused images, build cache | No |
+| | Unused volumes | Never |
 | **Leftovers** | Folders in Program Files and AppData without an installed program | Never |
 | | Empty folders | No |
 | | Broken shortcuts | Yes |
@@ -62,6 +64,8 @@ Cleaning the registry is tidying up. It does not make Windows faster. Entries ar
 
 **Leftovers are a best guess.** Jettison compares folders with installed programs, Store apps, services, scheduled tasks, shortcuts, `PATH` and running programs. A portable program that you never installed can still look like a leftover. Check each one; game saves and crypto wallets often live in these folders.
 
+**Docker** is only looked at while it runs; Jettison does not start it. It asks the Docker Engine on your own PC and never forces anything, so what a container uses stays. Nothing of Docker can be backed up. Docker Desktop keeps everything in one disk file, which may not get smaller right away after a cleanup.
+
 ## Backups
 
 | Cleaned | Backups are in |
@@ -80,14 +84,16 @@ You need the [.NET 11 SDK](https://dot.net).
 ```powershell
 dotnet build Jettison.slnx -p:Platform=x64
 dotnet test --project tests/Jettison.Core.Tests -p:Platform=x64
-.\publish.ps1                 # artifacts\publish\win-x64, with everything included
+.\publish.ps1                 # artifacts\publish\win-x64, with everything included; -Runtime all for x64 and ARM64
+.\msix.ps1                    # signed package from that folder; add -Publish to run publish.ps1 first
+.\msix.ps1 -Install           # also install it on this computer
 ```
 
 ### Making a release
 
-Once, before the first release: `.\new-certificate.ps1 -ExportTo <file outside the repository>.pfx -GitHub` makes the signing certificate, writes its thumbprint to `Directory.Build.props` (commit this) and stores the certificate as GitHub secrets. Keep the exported file safe: installed copies only accept updates signed with it.
+Releases are signed with the certificate whose thumbprint is in `Directory.Build.props`. The release workflow reads it from the GitHub secrets `SIGNING_PFX` (the .pfx file as base64) and `SIGNING_PASSWORD`. Keep a copy of the .pfx file safe outside the repository: installed copies only accept updates signed with it.
 
-For each release: set `<Version>` in `Directory.Build.props`, add a section to `CHANGELOG.md`, and push a tag such as `v0.1.0`. The [release workflow](.github/workflows/release.yml) does the rest. `package.ps1` makes the same files on your own computer.
+For each release: set `<Version>` in `Directory.Build.props`, add a section to `CHANGELOG.md`, and push a tag such as `v0.1.0`. The [release workflow](.github/workflows/release.yml) does the rest. `.\msix.ps1 -Runtime all -Publish` makes the same files on your own computer, signed with a certificate of its own that it creates the first time.
 
 The tests run on a made-up PC in a temporary folder and a registry key of their own. To try the app the same way, start a Debug build with `Jettison.exe --demo <folder>`.
 

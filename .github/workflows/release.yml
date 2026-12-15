@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag that matches <Version> in Directory.Build.props, e.g.  git tag v0.1.0 && git push origin v0.1.0
-# Needs the secrets SIGNING_PFX and SIGNING_PASSWORD (new-certificate.ps1 -GitHub).
+# Needs the secrets SIGNING_PFX and SIGNING_PASSWORD: the signing certificate as base64 .pfx, and its password.
 on:
   push:
     tags: ['v*']
@@ -45,19 +45,21 @@ jobs:
           $file = Join-Path $env:RUNNER_TEMP 'signing.pfx'
           [IO.File]::WriteAllBytes($file, [Convert]::FromBase64String($env:SIGNING_PFX))
           $password = ConvertTo-SecureString $env:SIGNING_PASSWORD.Trim() -AsPlainText -Force
-          Import-PfxCertificate -FilePath $file -CertStoreLocation Cert:\CurrentUser\My -Password $password | Out-Null
+          $cert = Import-PfxCertificate -FilePath $file -CertStoreLocation Cert:\CurrentUser\My -Password $password
           Remove-Item $file
+          $expected = ([xml](Get-Content Directory.Build.props)).SelectSingleNode("//SigningThumbprint").InnerText
+          if ($cert.Thumbprint -ne $expected) { throw "The signing certificate is not the one in Directory.Build.props, so Setup would refuse the release." }
 
       - name: Package
         shell: powershell
-        run: ./package.ps1 -Runtime all
+        run: ./msix.ps1 -Runtime all
 
       - name: Publish the release
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = @('artifacts/JettisonSetup.exe') + @(Get-ChildItem artifacts -File -Filter "Jettison-${{ steps.version.outputs.version }}-*").FullName
+          $files = @('artifacts/JettisonSetup.exe') + @(Get-ChildItem artifacts -Filter "Jettison-${{ steps.version.outputs.version }}-*.msix").FullName + 'artifacts/Jettison.cer'
           gh release create $env:GITHUB_REF_NAME $files --title "Jettison ${{ steps.version.outputs.version }}" --notes-file "$env:RUNNER_TEMP\notes.md"
           if ($LASTEXITCODE -ne 0) { throw 'The release could not be published.' }
 

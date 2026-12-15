@@ -80,6 +80,7 @@ public sealed partial class CleanSession(App app) : ObservableObject
             var context = CreateContext();
             var progress = new Progress<ScanProgress>(p => (Activity, Percent, Bytes) = (p.Activity, Math.Max(Percent, p.Fraction * 100), Math.Max(Bytes, p.BytesFound)));
             Result = await Task.Run(() => new Scanner(context).ScanAsync(progress, cancel.Token));
+            if (previous is not null) RememberKept(previous, Result);
             foreach (string problem in Result.Problems) CrashLog.Write("Scan", new InvalidOperationException(problem));
             if (Result.Problems.Count > 0)
                 app.MainWindow?.ShowInfo(Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning, "Part of the scan failed", string.Join("\n", Result.Problems));
@@ -91,6 +92,20 @@ public sealed partial class CleanSession(App app) : ObservableObject
             SetState(Result is null ? SessionState.NotScanned : SessionState.Ready);
         }
         await RefreshRunningAsync();
+    }
+
+    /// <summary>What the last cleanup could not remove is found again by a new scan. Keep the reason, and do not select it again.</summary>
+    private static void RememberKept(ScanResult previous, ScanResult result)
+    {
+        var kept = previous.All.OfType<FileFinding>().Where(f => f.Kept is not null).ToList();
+        foreach (var finding in result.All.OfType<FileFinding>())
+        {
+            if (kept.Find(k => k.CategoryId == finding.CategoryId && k.Location == finding.Location) is not { } old) continue;
+            var files = old.Files.Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (!finding.Files.All(f => files.Contains(f.Path))) continue;   // there is something new to clean
+            finding.Kept = old.Kept;
+            finding.Selected = false;
+        }
     }
 
     /// <summary>Asks for confirmation and removes the given findings. Progress and result are shown on Home.</summary>
@@ -139,8 +154,10 @@ public sealed partial class CleanSession(App app) : ObservableObject
         var lost = findings.Where(f => !cleaner.BacksUp(f)).ToList();
 
         var lines = new List<string>();
-        int files = findings.Where(f => f is not RegistryFinding).Sum(f => Math.Max(1, f.Count)), entries = findings.OfType<RegistryFinding>().Count();
-        if (files > 0) lines.Add($"{Format.Count(files, "file")}, {Format.Bytes(findings.Sum(f => f.Size))}");
+        int files = findings.Where(f => f is not (RegistryFinding or DockerFinding)).Sum(f => Math.Max(1, f.Count));
+        int entries = findings.OfType<RegistryFinding>().Count(), docker = findings.OfType<DockerFinding>().Count();
+        if (files > 0) lines.Add($"{Format.Count(files, "file")}, {Format.Bytes(findings.Where(f => f is not DockerFinding).Sum(f => f.Size))}");
+        if (docker > 0) lines.Add($"{Format.Count(docker, "Docker item")}, {Format.Bytes(findings.OfType<DockerFinding>().Sum(f => f.Size))}");
         if (entries > 0) lines.Add(Format.Count(entries, "registry entry", "registry entries"));
         string text = string.Join("\n", lines) + "\n\n";
 
@@ -148,7 +165,7 @@ public sealed partial class CleanSession(App app) : ObservableObject
         if (lost.Count > 0) text += $"Removed for good, without a backup: {Names(lost)}.\n\n";
         if (waiting.Count > 0) text += $"Not now, because the program is open: {ProgramNames.Join(waiting.Select(f => WaitsFor(f)!))} ({Format.Bytes(waiting.Sum(f => f.Size))}).\n\n";
         text += "Files that are in use or changed since the scan are always kept.";
-        return await Ui.ConfirmAsync("Clean the selected items?", text, "Clean", destructive: lost.Any(f => f is RecycleBinFinding));
+        return await Ui.ConfirmAsync("Clean the selected items?", text, "Clean", destructive: lost.Any(f => f is RecycleBinFinding or DockerFinding));
 
         static string Names(IEnumerable<Finding> f)
         {

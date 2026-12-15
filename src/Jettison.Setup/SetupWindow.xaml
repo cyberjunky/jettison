@@ -101,8 +101,6 @@
         <StackPanel Grid.Column="1">
           <TextBlock x:Name="Heading" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
           <TextBlock x:Name="Body" Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="21" Foreground="{DynamicResource TextSecondary}" />
-          <CheckBox x:Name="RemoveData" Margin="0,16,0,0" Visibility="Collapsed" Foreground="{DynamicResource Text}"
-                    Content="Also delete my settings and all backups" />
           <TextBox x:Name="Details" Margin="0,12,0,0" Padding="8" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="130" Visibility="Collapsed"
                    VerticalScrollBarVisibility="Auto" FontSize="12.5" BorderThickness="1"
                    Background="{DynamicResource Page}" BorderBrush="{DynamicResource Line}" Foreground="{DynamicResource Text}" />

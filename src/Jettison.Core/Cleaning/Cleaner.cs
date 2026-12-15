@@ -36,7 +36,7 @@ public sealed class Cleaner(CleanContext context, BackupStore backups, AppData d
     /// <summary>Whether this finding will be backed up with the current settings.</summary>
     public bool BacksUp(Finding finding) => finding switch
     {
-        RecycleBinFinding => false,
+        RecycleBinFinding or DockerFinding => false,
         RegistryFinding => context.Settings.BackupRegistry,
         _ => context.Settings.FileBackup switch
         {
@@ -113,6 +113,7 @@ public sealed class Cleaner(CleanContext context, BackupStore backups, AppData d
                         FileFinding f => CleanFiles(f),
                         RegistryFinding r => CleanRegistry(r),
                         RecycleBinFinding b => CleanRecycleBin(b),
+                        DockerFinding d => CleanDocker(d),
                         _ => false,
                     };
                     if (done) report.Done.Add(finding);
@@ -242,6 +243,18 @@ public sealed class Cleaner(CleanContext context, BackupStore backups, AppData d
             report.BytesFreed += freed;
             log.WriteLine($"  emptied  {b.ItemCount} item(s)");
             Progress(b.Title, b.Size);
+            return true;
+        }
+
+        bool CleanDocker(DockerFinding d)
+        {
+            if (context.Docker is not { } docker) { Skip(d.Location, "Docker is not running"); return false; }
+            var (freed, why) = new DockerScanner(context, docker).Remove(d, ct);
+            if (freed is null) { Skip(d.Title, why); return false; }
+            report.Removed++;
+            report.BytesFreed += freed.Value;
+            log.WriteLine($"  removed  {d.Title}");
+            Progress(d.Title, d.Size);
             return true;
         }
     }

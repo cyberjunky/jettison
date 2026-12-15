@@ -50,7 +50,7 @@ public abstract class Finding
     public bool Selected { get; set; }
 
     /// <summary>What the last cleanup could not remove, and why. Null if nothing was tried yet.</summary>
-    public string? Kept { get; init; }
+    public string? Kept { get; set; }
     public virtual long Size => 0;
     public virtual int Count => 1;
 }
@@ -90,4 +90,22 @@ public sealed class RecycleBinFinding : Finding
     public required int ItemCount { get; init; }
     public override long Size => TotalSize;
     public override int Count => ItemCount;
+}
+
+public enum DockerKind { Container, Image, Volume, BuildCache }
+
+public sealed class DockerFinding : Finding
+{
+    public required DockerKind Kind { get; init; }
+
+    /// <summary>What Docker calls it: an id, or the name of a volume.</summary>
+    public required string Id { get; init; }
+    public required long TotalSize { get; init; }
+
+    /// <summary>The names of an image.</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
+
+    /// <summary>When a volume was made, to recognize a new one with the same name.</summary>
+    public string? Created { get; init; }
+    public override long Size => TotalSize;
 }

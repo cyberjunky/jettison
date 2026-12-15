@@ -66,7 +66,7 @@ public static unsafe class FileSystem
         try
         {
             var drive = new DriveInfo(path[..1]);
-            return drive.DriveType == DriveType.Fixed && drive.IsReady ? Presence.Missing : Presence.Unknown;
+            return LocalDisk.Is(drive) ? Presence.Missing : Presence.Unknown;
         }
         catch (Exception) { return Presence.Unknown; }
     }

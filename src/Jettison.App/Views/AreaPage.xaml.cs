@@ -26,7 +26,9 @@ public sealed partial class CategoryItem : ObservableObject
 
     public string Id => _category.Id;
     public string Name => _category.Name;
-    public string Description => _category.Description;
+    /// <summary>When only things are left that the last cleanup could not remove: why, instead of the usual text.</summary>
+    public string Description => HasFindings && _findings.All(f => f.Kept is not null)
+        ? string.Join(" ", _findings.Select(f => f.Kept).Distinct()) + " Try again later or after a restart of Windows." : _category.Description;
     public string Glyph => _category.Glyph;
     public bool HasFindings => _findings.Count > 0;
     public bool CanSelect => _findings.Any(CleanSession.CanClean);
@@ -49,7 +51,7 @@ public sealed partial class CategoryItem : ObservableObject
         {
             if (!HasFindings || _category.Area == CleanArea.Registry) return "";
             int files = _findings.Sum(f => f.Count);
-            return _category.Area == CleanArea.Leftovers ? Format.Count(_findings.Count, "item") : Format.Count(files, "file");
+            return _category.Area == CleanArea.Leftovers || _findings[0] is DockerFinding ? Format.Count(_findings.Count, "item") : Format.Count(files, "file");
         }
     }
 
