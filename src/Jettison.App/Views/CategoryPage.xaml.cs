@@ -26,7 +26,7 @@ public sealed partial class FindingItem(Finding finding) : ObservableObject
     }.Where(t => t.Length > 0));
     public Visibility ReasonVisibility => Ui.VisibleIf(Reason.Length > 0);
     public bool CanSelect => CleanSession.CanClean(Finding);
-    public string Size => Finding is RegistryFinding ? "" : Format.Bytes(Finding is DockerFinding { Kind: DockerKind.Disk } disk ? disk.FileSize : Finding.Size);
+    public string Size => Finding is RegistryFinding ? "" : Format.Bytes(Finding.Size);
     public string Count => Finding is RegistryFinding or DockerFinding ? "" : Format.Count(Finding.Count, "file");
     public Visibility FileVisibility => Ui.VisibleIf(Finding is FileFinding);
 

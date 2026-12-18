@@ -43,8 +43,7 @@ Setup asks for administrator rights, downloads the version for your computer (x6
 | **Apps** | Caches of desktop apps (Discord, Slack, Visual Studio Code and others), installers left by updaters, Steam, Epic Games, Adobe | Yes |
 | **Developer tools** | Download and build caches of npm, NuGet, pip, Yarn, pnpm, Gradle, Cargo, Go and Visual Studio | No |
 | **Docker** | Stopped containers, untagged and unused images, build cache | No |
-| | Unused volumes, disks of a Docker engine that is not used any more | Never |
-| | Disk file of Docker: made smaller, so Windows gets the space back | No |
+| | Unused volumes | Never |
 | **Leftovers** | Folders in Program Files and AppData without an installed program | Never |
 | | Empty folders | No |
 | | Broken shortcuts | Yes |
@@ -74,9 +73,7 @@ What you select goes to the Recycle Bin, so the space is free after you empty it
 
 **Leftovers are a best guess.** Jettison compares folders with installed programs, Store apps, services, scheduled tasks, shortcuts, `PATH` and running programs. A portable program that you never installed can still look like a leftover. Check each one; game saves and crypto wallets often live in these folders.
 
-**Docker** is only looked at while it runs; Jettison does not start it. It asks the Docker Engine on your own PC and never forces anything, so what a container uses stays. What you remove in Docker cannot be backed up.
-
-Docker Desktop keeps everything in one disk file, which does not get smaller by itself. After you clean something in Docker, Jettison has Docker's file system mark the free space. Then quit Docker Desktop yourself and clean *Docker disk file*: Windows drops the free part. Jettison never stops or starts Docker. This works with the WSL 2 engine. Data of Docker VMM and of Windows containers is not touched: use *Troubleshoot → Clean up data* in Docker Desktop.
+**Docker** is only looked at while it runs; Jettison does not start it. It asks the Docker Engine on your own PC and never forces anything, so what a container uses stays. Nothing of Docker can be backed up. Docker Desktop keeps everything in one disk file, which may not get smaller right away after a cleanup.
 
 ## Backups
 

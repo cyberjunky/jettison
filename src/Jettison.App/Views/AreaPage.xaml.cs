@@ -43,17 +43,13 @@ public sealed partial class CategoryItem : ObservableObject
 
     public string Amount => !HasFindings ? (Blocked ? "Not scanned" : "Nothing found")
         : _category.Area == CleanArea.Registry ? Format.Count(_findings.Count, "entry", "entries")
-        : DockerDisk is { } disk ? Format.Bytes(disk.FileSize)
         : Format.Bytes(_findings.Sum(f => f.Size));
-
-    private DockerFinding? DockerDisk => _findings.OfType<DockerFinding>().FirstOrDefault(d => d.Kind == DockerKind.Disk);
 
     public string Detail
     {
         get
         {
             if (!HasFindings || _category.Area == CleanArea.Registry) return "";
-            if (DockerDisk is not null) return "now";
             int files = _findings.Sum(f => f.Count);
             return _category.Area == CleanArea.Leftovers || _findings[0] is DockerFinding ? Format.Count(_findings.Count, "item") : Format.Count(files, "file");
         }

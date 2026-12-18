@@ -20,15 +20,6 @@ public sealed class CleanReport
     public string? LogFile { get; set; }
     public string? BackupFolder { get; set; }
 
-    /// <summary>How much smaller Docker's disk file became; null if that was not asked or did not work.</summary>
-    public long? DockerDiskFreed { get; set; }
-
-    /// <summary>The free space in Docker's disk file is marked: it gets smaller when it is cleaned after the user quits Docker Desktop.</summary>
-    public bool DockerDiskMarked { get; set; }
-
-    /// <summary>Why Docker's disk file did not get smaller.</summary>
-    public string? DockerDiskProblem { get; set; }
-
     /// <summary>Findings that are completely dealt with. The others are still there (partly).</summary>
     public List<Finding> Done { get; } = [];
 
@@ -97,7 +88,6 @@ public sealed class Cleaner(CleanContext context, BackupStore backups, AppData d
             progress?.Report(new CleanProgress(activity, Math.Min(1, (double)handled / total), report.BytesFreed));
         }
 
-        long freedInDocker = 0;   // free again inside Docker's disk file, but not yet on the disk of this PC
         var reasons = new Dictionary<string, int>();   // of the finding that is being cleaned
 
         void Skip(string what, string why)
@@ -109,7 +99,7 @@ public sealed class Cleaner(CleanContext context, BackupStore backups, AppData d
 
         try
         {
-            foreach (var finding in findings.OrderBy(f => f is DockerFinding { Kind: DockerKind.Disk }))   // last: the others make room in it
+            foreach (var finding in findings)
             {
                 ct.ThrowIfCancellationRequested();
                 reasons.Clear();
@@ -132,7 +122,6 @@ public sealed class Cleaner(CleanContext context, BackupStore backups, AppData d
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Security.SecurityException)
                 {
                     Skip(finding.Location, ex.Message);
-                    if (finding is DockerFinding { Kind: DockerKind.Disk }) report.DockerDiskProblem = ex.Message.TrimEnd('.');
                 }
                 finally
                 {
@@ -140,8 +129,6 @@ public sealed class Cleaner(CleanContext context, BackupStore backups, AppData d
                     if (finding is FileFinding f && !report.Done.Contains(f)) KeepRest(f);
                 }
             }
-            if (freedInDocker > 0 && !report.DockerDiskMarked && report.DockerDiskProblem is null && context.DockerDesktop is { } docker && docker.IsRunning())
-                MarkDocker(docker);
         }
         catch (OperationCanceledException)
         {
@@ -259,41 +246,11 @@ public sealed class Cleaner(CleanContext context, BackupStore backups, AppData d
             return true;
         }
 
-        void MarkDocker(DockerDesktop desktop)
-        {
-            progress?.Report(new CleanProgress("Marking the free space in the disk file of Docker", Math.Min(1, (double)handled / total), report.BytesFreed));
-            report.DockerDiskProblem = desktop.MarkFree(ct);
-            report.DockerDiskMarked = report.DockerDiskProblem is null;
-            log.WriteLine(report.DockerDiskProblem is { } problem ? $"  Docker disk file: {problem}" : "  Docker disk file: free space marked");
-        }
-
         bool CleanDocker(DockerFinding d)
         {
-            if (d.Kind == DockerKind.Disk && context.DockerDesktop is { } desktop && desktop.IsRunning())
-            {
-                MarkDocker(desktop);
-                Skip(d.Title, "Docker Desktop is running");
-                return false;
-            }
-            if (d.Kind == DockerKind.Disk)
-                progress?.Report(new CleanProgress("Making the disk file of Docker smaller. This can take some minutes.", Math.Min(1, (double)handled / total), report.BytesFreed));
-            var (freed, why) = new DockerScanner(context).Remove(d, ct);
-            if (freed is null)
-            {
-                Skip(d.Title, why);
-                if (d.Kind == DockerKind.Disk) report.DockerDiskProblem = why;
-                return false;
-            }
-            if (d.Kind == DockerKind.Disk)
-            {
-                // What was removed inside is part of this: count it once, and as what Windows really got back.
-                report.BytesFreed += freed.Value - freedInDocker;
-                freedInDocker = 0;
-                log.WriteLine($"  shrunk   {d.Location}  ({Format.Bytes(freed.Value)} smaller)");
-                report.DockerDiskFreed = freed;
-                return true;
-            }
-            freedInDocker += freed.Value;
+            if (context.Docker is not { } docker) { Skip(d.Location, "Docker is not running"); return false; }
+            var (freed, why) = new DockerScanner(context, docker).Remove(d, ct);
+            if (freed is null) { Skip(d.Title, why); return false; }
             report.Removed++;
             report.BytesFreed += freed.Value;
             log.WriteLine($"  removed  {d.Title}");

@@ -4,7 +4,7 @@ using Jettison.Core.Sys;
 namespace Jettison.Core.Scanning;
 
 /// <summary>Finds what Docker keeps without using it. None of it can be backed up, so nothing is selected by default.</summary>
-public sealed class DockerScanner(CleanContext context)
+public sealed class DockerScanner(CleanContext context, DockerEngine docker)
 {
     public static Category Containers { get; } = Cat("docker.containers", "Stopped containers",
         "Containers that have not run for some days. Files that were changed inside them are lost; volumes are kept.", "");
@@ -17,62 +17,17 @@ public sealed class DockerScanner(CleanContext context)
     public static Category Volumes { get; } = Cat("docker.volumes", "Unused volumes",
         "Data of containers that are gone, such as databases. This cannot be undone: only remove what you recognize.", "", Safety.Careful);
 
-    public static Category Disk { get; } = Cat("docker.disk", "Docker disk file",
-        "Docker keeps everything in one file, which does not get smaller by itself when you remove something. This gives the free part back to Windows, after you quit Docker Desktop. Nothing in it is removed.", "\uEDA2");
-    public static Category OldDisks { get; } = Cat("docker.olddisks", "Disks of another Docker engine",
-        "Left from when Docker used Hyper-V or an older version. All containers, images and volumes of that time are in it.", "\uEDA2", Safety.Careful);
-
-    /// <summary>The disk comes last: first remove, then make it smaller.</summary>
-    public static IReadOnlyList<Category> Categories { get; } = [Containers, Dangling, Images, BuildCache, Volumes, Disk, OldDisks];
+    public static IReadOnlyList<Category> Categories { get; } = [Containers, Dangling, Images, BuildCache, Volumes];
 
     private static Category Cat(string id, string name, string description, string glyph, Safety safety = Safety.Review) =>
         new(id, CleanArea.Files, "Docker", name, description, safety) { Glyph = glyph };
 
-    public List<Finding> Scan(PathGuard guard, CancellationToken ct)
+    public List<Finding> Scan(CancellationToken ct)
     {
         var found = new List<Finding>();
-        DockerContainer[] containers = [];
-        if (context.Docker is { } docker && docker.IsRunning(ct))
-        {
-            containers = docker.Containers(ct);
-            ScanEngine(docker, containers, found, ct);
-        }
-        ScanDisks(guard, found);
-        return found;
-    }
+        if (!docker.IsRunning(ct)) return found;
 
-    private void ScanDisks(PathGuard guard, List<Finding> found)
-    {
-        if (context.DockerDesktop is not { } desktop) return;
-        var disk = desktop.FindDisk(context);
-        if (disk is not null && !guard.IsExcluded(disk.Path))
-            found.Add(new DockerFinding
-            {
-                CategoryId = Disk.Id, Kind = DockerKind.Disk, Id = disk.Path, Title = "Docker disk file", Location = disk.Path, TotalSize = 0, FileSize = disk.Size,
-                Reason = $"Now {Format.Bytes(disk.Size)}. How much of that is free shows afterwards."
-                    + (desktop.IsRunning() ? " Quit Docker Desktop to make it smaller; while it runs, only the free space is marked." : ""),
-            });
-
-        // Only when it is certain that Docker uses something else now.
-        if (disk is null || !desktop.UsesWsl(context)) return;
-        foreach (var (path, admin) in new[]
-                 {
-                     (Path.Combine(context["PROGRAMDATA"], "DockerDesktop", "vm-data", "DockerDesktop.vhdx"), true),
-                     (Path.Combine(context["LOCALAPPDATA"], "Docker", "wsl", "data", "ext4.vhdx"), false),
-                 })
-        {
-            var file = new FileInfo(path);
-            if (!file.Exists || FileSystem.IsLink(file) || path.Equals(disk.Path, StringComparison.OrdinalIgnoreCase) || guard.Refuse(path, [path]) is not null) continue;
-            found.Add(new FileFinding
-            {
-                CategoryId = OldDisks.Id, Title = admin ? "Hyper-V" : "Older version of Docker Desktop", Location = path, Roots = [path], Files = [FileSystem.Entry(file)],
-                NeedsAdmin = admin, Reason = $"Last used {file.LastWriteTime:d}. Docker uses {disk.Path} now.",
-            });
-        }
-    }
-
-    private void ScanEngine(DockerEngine docker, DockerContainer[] containers, List<Finding> found, CancellationToken ct)
-    {
+        var containers = docker.Containers(ct);
         var cutoff = DateTime.UtcNow.AddDays(-context.Settings.TempDays);
         foreach (var c in containers.Where(c => c.State is "exited" or "created" or "dead"))
         {
@@ -102,6 +57,7 @@ public sealed class DockerScanner(CleanContext context)
         foreach (var volume in (usage.Volumes ?? []).Where(v => v.UsageData is { RefCount: 0 }))
             Add(Volumes, DockerKind.Volume, volume.Name, volume.Name, "Docker volume",
                 DateTime.TryParse(volume.CreatedAt, out var made) ? $"Made {made:d}." : "", volume.UsageData!.Size, created: volume.CreatedAt);
+        return found;
 
         void Add(Category category, DockerKind kind, string id, string title, string location, string reason, long size, string[]? tags = null, string? created = null) =>
             found.Add(new DockerFinding
@@ -116,8 +72,6 @@ public sealed class DockerScanner(CleanContext context)
     /// <summary>Removes one finding if it is still the same and not in use. Returns the bytes freed, or null with the reason why it stays.</summary>
     public (long? Freed, string Why) Remove(DockerFinding f, CancellationToken ct)
     {
-        if (f.Kind == DockerKind.Disk) return context.DockerDesktop?.Shrink(f.Id, ct) ?? (null, "Docker Desktop is not installed");
-        if (context.Docker is not { } docker) return (null, "Docker is not running");
         switch (f.Kind)
         {
             case DockerKind.Container:

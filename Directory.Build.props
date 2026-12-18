@@ -11,7 +11,7 @@
     <Company>cyberjunky</Company>
     <Product>Jettison</Product>
     <Description>Disk and registry cleaner</Description>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <!-- SHA-1 thumbprint of the release signing certificate. Setup and the updater accept nothing else. -->
     <SigningThumbprint Condition="'$(SigningThumbprint)' == ''">D08C399E7276BA87AB4D5F6FE8BC74EFA60D0037</SigningThumbprint>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

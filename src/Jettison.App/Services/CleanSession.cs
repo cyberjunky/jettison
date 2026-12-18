@@ -150,18 +150,16 @@ public sealed partial class CleanSession(App app) : ObservableObject
 
     private async Task<bool> ConfirmAsync(Cleaner cleaner, IReadOnlyList<Finding> findings, List<Finding> waiting)
     {
-        var disk = findings.OfType<DockerFinding>().FirstOrDefault(d => d.Kind == DockerKind.Disk);
         var backedUp = findings.Where(cleaner.BacksUp).ToList();
-        var lost = findings.Where(f => !cleaner.BacksUp(f) && f != disk).ToList();
+        var lost = findings.Where(f => !cleaner.BacksUp(f)).ToList();
 
         var lines = new List<string>();
         int files = findings.Where(f => f is not (RegistryFinding or DockerFinding)).Sum(f => Math.Max(1, f.Count));
-        int entries = findings.OfType<RegistryFinding>().Count(), docker = findings.OfType<DockerFinding>().Count(d => d != disk);
+        int entries = findings.OfType<RegistryFinding>().Count(), docker = findings.OfType<DockerFinding>().Count();
         if (files > 0) lines.Add($"{Format.Count(files, "file")}, {Format.Bytes(findings.Where(f => f is not DockerFinding).Sum(f => f.Size))}");
         if (docker > 0) lines.Add($"{Format.Count(docker, "Docker item")}, {Format.Bytes(findings.OfType<DockerFinding>().Sum(f => f.Size))}");
         if (entries > 0) lines.Add(Format.Count(entries, "registry entry", "registry entries"));
-        string text = lines.Count == 0 ? "" : string.Join("\n", lines) + "\n\n";
-        if (disk is not null) text += "The disk file of Docker gets smaller if you have quit Docker Desktop. While it runs, only the free space in it is marked.\n\n";
+        string text = string.Join("\n", lines) + "\n\n";
 
         if (backedUp.Count > 0) text += $"Backed up first, so you can restore it: {Names(backedUp)}.\n\n";
         if (lost.Count > 0) text += $"Removed for good, without a backup: {Names(lost)}.\n\n";

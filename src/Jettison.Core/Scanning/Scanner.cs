@@ -69,10 +69,10 @@ public sealed class Scanner(CleanContext context)
         foreach (var rule in FileRules.All) work.Add((rule.Category.Name, () => Store(rule.Category.Id, files.Scan(rule, ct))));
         var registry = new RegistryScanner(context, targets);
         foreach (var category in RegistryScanner.Categories) work.Add((category.Name, () => Store(category.Id, registry.Scan(category.Id, ct))));
-        if (context.Docker is not null || context.DockerDesktop is not null)
+        if (context.Docker is { } docker)
             work.Add(("Docker", () =>
             {
-                foreach (var group in new DockerScanner(context).Scan(guard, ct).GroupBy(f => f.CategoryId)) Store(group.Key, [.. group]);
+                foreach (var group in new DockerScanner(context, docker).Scan(ct).GroupBy(f => f.CategoryId)) Store(group.Key, [.. group]);
             }));
         if (!context.IsSandbox) work.Add((RecycleBinCategory.Name, () => Store(RecycleBinCategory.Id, RecycleBinFindings())));
 

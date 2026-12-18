@@ -92,13 +92,13 @@ public sealed class RecycleBinFinding : Finding
     public override int Count => ItemCount;
 }
 
-public enum DockerKind { Container, Image, Volume, BuildCache, Disk }
+public enum DockerKind { Container, Image, Volume, BuildCache }
 
 public sealed class DockerFinding : Finding
 {
     public required DockerKind Kind { get; init; }
 
-    /// <summary>What Docker calls it: an id, or the name of a volume. For the disk: the path of its file.</summary>
+    /// <summary>What Docker calls it: an id, or the name of a volume.</summary>
     public required string Id { get; init; }
     public required long TotalSize { get; init; }
 
@@ -107,8 +107,5 @@ public sealed class DockerFinding : Finding
 
     /// <summary>When a volume was made, to recognize a new one with the same name.</summary>
     public string? Created { get; init; }
-
-    /// <summary>How large the disk file is now. How much of that is free is only known after making it smaller.</summary>
-    public long FileSize { get; init; }
     public override long Size => TotalSize;
 }

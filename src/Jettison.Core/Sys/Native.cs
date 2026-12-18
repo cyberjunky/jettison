@@ -43,19 +43,6 @@ internal static unsafe partial class Native
     [LibraryImport("kernel32.dll", EntryPoint = "QueryDosDeviceW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     public static partial uint QueryDosDevice(string name, char* target, uint length);
 
-    [LibraryImport("kernel32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool CloseHandle(nint handle);
-
-    [StructLayout(LayoutKind.Sequential)]
-    public struct VIRTUAL_STORAGE_TYPE { public uint DeviceId; public Guid VendorId; }
-
-    [LibraryImport("virtdisk.dll", StringMarshalling = StringMarshalling.Utf16)]
-    public static partial uint OpenVirtualDisk(in VIRTUAL_STORAGE_TYPE type, string path, uint access, uint flags, nint parameters, out nint disk);
-
-    [LibraryImport("virtdisk.dll")]
-    public static partial uint CompactVirtualDisk(nint disk, uint flags, nint parameters, nint overlapped);
-
     [StructLayout(LayoutKind.Sequential)]
     public struct SHFILEOPSTRUCT
     {
