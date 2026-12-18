@@ -43,6 +43,37 @@ internal static unsafe partial class Native
     [LibraryImport("kernel32.dll", EntryPoint = "QueryDosDeviceW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     public static partial uint QueryDosDevice(string name, char* target, uint length);
 
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool CloseHandle(nint handle);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct VIRTUAL_STORAGE_TYPE { public uint DeviceId; public Guid VendorId; }
+
+    [LibraryImport("virtdisk.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial uint OpenVirtualDisk(in VIRTUAL_STORAGE_TYPE type, string path, uint access, uint flags, nint parameters, out nint disk);
+
+    [LibraryImport("virtdisk.dll")]
+    public static partial uint CompactVirtualDisk(nint disk, uint flags, nint parameters, nint overlapped);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SHFILEOPSTRUCT
+    {
+        public nint Window;
+        public uint Operation;
+        public char* From, To;
+        public ushort Flags;
+        public int Aborted;
+        public nint NameMappings;
+        public char* ProgressTitle;
+    }
+
+    [LibraryImport("shell32.dll", EntryPoint = "SHFileOperationW")]
+    public static partial int SHFileOperation(ref SHFILEOPSTRUCT operation);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetCompressedFileSizeW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    public static partial uint GetCompressedFileSize(string name, out uint high);
+
     [StructLayout(LayoutKind.Sequential)]
     public struct SHQUERYRBINFO { public uint cbSize; public long Size, Count; }
 
@@ -63,4 +94,22 @@ public static class RecycleBin
 
     /// <summary>Empties the recycle bins of this user on all drives, without Windows' own questions and progress.</summary>
     public static bool Empty() => Native.SHEmptyRecycleBin(0, null, 0x1 | 0x2 | 0x4) == 0;
+
+    /// <summary>
+    /// Moves one file to the Recycle Bin. If Windows can only delete it for good, for example because it is larger than
+    /// the bin, Windows asks the user first. Returns false if the file stays.
+    /// </summary>
+    public static unsafe bool Move(string path, nint window)
+    {
+        const uint delete = 3;
+        const ushort silent = 0x4, noConfirmation = 0x10, allowUndo = 0x40, noErrors = 0x400, warnIfForGood = 0x4000;
+        fixed (char* from = path + "\0\0")   // a list that ends with an empty name
+        {
+            var operation = new Native.SHFILEOPSTRUCT
+            {
+                Window = window, Operation = delete, From = from, Flags = silent | noConfirmation | allowUndo | noErrors | warnIfForGood,
+            };
+            return Native.SHFileOperation(ref operation) == 0 && operation.Aborted == 0 && !File.Exists(path);
+        }
+    }
 }

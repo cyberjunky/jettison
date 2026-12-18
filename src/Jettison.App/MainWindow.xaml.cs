@@ -20,6 +20,8 @@ public sealed partial class MainWindow : Window
         ["files"] = (typeof(AreaPage), CleanArea.Files),
         ["leftovers"] = (typeof(AreaPage), CleanArea.Leftovers),
         ["registry"] = (typeof(AreaPage), CleanArea.Registry),
+        ["large"] = (typeof(LargeFilesPage), null),
+        ["duplicates"] = (typeof(DuplicatesPage), null),
         ["backups"] = (typeof(BackupsPage), null),
         ["activity"] = (typeof(ActivityPage), null),
         ["settings"] = (typeof(SettingsPage), null),
@@ -184,7 +186,7 @@ public sealed partial class MainWindow : Window
             bool minimized = AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
             bool dialogOpen = Content.XamlRoot is { } root
                 && Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Any(p => p.Child is ContentDialog);
-            if (minimized || dialogOpen || App.Current.Session.IsBusy)
+            if (minimized || dialogOpen || App.Current.Session.IsBusy || App.Current.LargeFiles.IsBusy || App.Current.Duplicates.IsBusy)
             {
                 timer.Interval = DonateRetry;
                 timer.Start();

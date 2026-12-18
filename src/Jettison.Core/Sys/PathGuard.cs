@@ -12,6 +12,9 @@ public sealed class PathGuard
     private readonly List<string> _excluded = [];
     private readonly List<string> _desktops = [];
     private readonly string _windows;
+    private readonly List<string> _programs = [];          // programs and their data: never moved from the list of large files
+    private readonly List<string> _own = [];
+    private readonly string _users;
 
     public PathGuard(CleanContext context)
     {
@@ -22,6 +25,11 @@ public sealed class PathGuard
         _fixedFolders.Add(Path.Combine(Real(context["LOCALAPPDATA"]), "Microsoft"));
         _fixedFolders.Add(Path.Combine(Real(context["APPDATA"]), "Microsoft"));
         _fixedFolders.Add(Path.Combine(Real(context["PROGRAMDATA"]), "Microsoft"));
+
+        foreach (string name in (string[])["PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMDATA", "LOCALAPPDATA", "APPDATA", "LOCALLOW"])
+            if (context[name].Length > 0) _programs.Add(Real(context[name]));
+        _users = Path.GetDirectoryName(Real(context["USERPROFILE"])) ?? "";
+        _own.AddRange(context.OwnFolders.Select(Real));
 
         _noGo.AddRange(context.PersonalFolders.Select(Real));
         _noGo.AddRange(context.OwnFolders.Select(Real));
@@ -50,6 +58,30 @@ public sealed class PathGuard
         path.Equals(folder, StringComparison.OrdinalIgnoreCase) || IsInside(path, folder);
 
     public bool IsExcluded(string path) => _excluded.Any(e => IsInsideOrSame(path, e));
+
+    /// <summary>
+    /// Null if a file that the user picked may go to the Recycle Bin, otherwise the reason why not. Unlike <see cref="Refuse"/>
+    /// this allows personal files, and nothing that belongs to Windows or a program.
+    /// </summary>
+    public string? RefuseMove(string path)
+    {
+        if (path.Length < 4 || path[1] != ':' || path[2] != '\\') return "not a local path";
+        if (!string.Equals(Path.GetFullPath(path), path, StringComparison.OrdinalIgnoreCase)) return "not a full path";
+        if (IsExcluded(path)) return "on your list of exclusions";
+        if (IsInsideOrSame(path, _windows)) return "part of Windows";
+        if (_own.Any(o => IsInsideOrSame(path, o))) return "part of Jettison";
+        if (_programs.Any(p => IsInsideOrSame(path, p))) return "belongs to a program";
+
+        string[] parts = path[3..].Split('\\');
+        if (parts[0].Equals("$Recycle.Bin", StringComparison.OrdinalIgnoreCase)) return "in the Recycle Bin";
+        if (parts[0].StartsWith('$') || parts[0].ToUpperInvariant() is "SYSTEM VOLUME INFORMATION" or "RECOVERY" or "BOOT" or "EFI" or "WINDOWS.OLD"
+            or "PAGEFILE.SYS" or "SWAPFILE.SYS" or "HIBERFIL.SYS" or "DUMPSTACK.LOG.TMP") return "part of Windows";
+        if (parts.Any(p => p.StartsWith('.'))) return "belongs to a program";   // .git, .nuget, .docker
+        // The data of programs of other users.
+        if (_users.Length > 3 && IsInside(path, _users) && path[(_users.Length + 1)..].Split('\\') is [_, var below, ..] && below.Equals("AppData", StringComparison.OrdinalIgnoreCase))
+            return "belongs to a program";
+        return null;
+    }
 
     /// <summary>Null if the file or folder may be removed, otherwise the reason why not.</summary>
     public string? Refuse(string path, IReadOnlyList<string> roots)

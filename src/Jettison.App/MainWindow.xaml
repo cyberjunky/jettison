@@ -46,6 +46,13 @@
           <NavigationViewItem.Icon><FontIcon Glyph="&#xE74C;" /></NavigationViewItem.Icon>
         </NavigationViewItem>
         <NavigationViewItemSeparator />
+        <NavigationViewItem Content="Large files" Tag="large">
+          <NavigationViewItem.Icon><FontIcon Glyph="&#xEDA2;" /></NavigationViewItem.Icon>
+        </NavigationViewItem>
+        <NavigationViewItem Content="Duplicates" Tag="duplicates">
+          <NavigationViewItem.Icon><FontIcon Glyph="&#xE8C8;" /></NavigationViewItem.Icon>
+        </NavigationViewItem>
+        <NavigationViewItemSeparator />
         <NavigationViewItem Content="Backups" Tag="backups">
           <NavigationViewItem.Icon><FontIcon Glyph="&#xE777;" /></NavigationViewItem.Icon>
         </NavigationViewItem>

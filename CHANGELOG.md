@@ -2,6 +2,15 @@
 
 All notable changes to Jettison are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- Docker: what you remove now really frees space in Windows. *Docker disk file* makes the one file in which Docker keeps everything smaller; Jettison offers it when you clean other Docker items. Docker Desktop restarts for it. Works with the WSL 2 engine.
+- Docker: finds the disk that is left when Docker used Hyper-V or an older version before. Never selected for you.
+- Docker is also found when Docker Desktop is installed for one user only.
+- *Large files* shows which files and folders take the most space, on a drive or in a folder.
+- *Duplicates* finds files of 1 MB and more with exactly the same contents. One copy always stays.
+- Files you pick in *Large files* and *Duplicates* go to the Recycle Bin. Files of Windows and programs cannot be selected.
+
 ## [0.2.0] - 2026-12-15
 
 - Docker: stopped containers, untagged and unused images, the build cache and unused volumes. Nothing is selected for you.

@@ -1,0 +1,78 @@
+<Page x:Class="Jettison.App.Views.DuplicatesPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:local="using:Jettison.App.Views">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Grid Padding="36,24,36,12" RowSpacing="12" MaxWidth="{StaticResource ContentMaxWidth}" HorizontalAlignment="Stretch">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+      <StackPanel>
+        <TextBlock Text="Duplicates" Style="{StaticResource PageHeaderStyle}" />
+        <TextBlock Style="{StaticResource SecondaryTextStyle}" FontSize="14"
+                   Text="Files of 1 MB and more with exactly the same contents, whatever their name. Windows, programs and their data, hidden folders and files that are only online are left out." />
+      </StackPanel>
+      <local:LocationBar x:Name="Location" Grid.Row="1" />
+      <StackPanel x:Name="Choices" Grid.Row="2" Orientation="Horizontal" Spacing="8">
+        <Button Content="Keep the oldest of each" Click="OnKeepOldest" ToolTipService.ToolTip="Selects all other copies" />
+        <Button Content="Keep the newest of each" Click="OnKeepNewest" ToolTipService.ToolTip="Selects all other copies" />
+        <Button Content="Select nothing" Click="OnSelectNothing" />
+      </StackPanel>
+      <ListView x:Name="Groups" Grid.Row="3" SelectionMode="None">
+        <ListView.ItemContainerStyle>
+          <Style TargetType="ListViewItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+          </Style>
+        </ListView.ItemContainerStyle>
+        <ListView.ItemTemplate>
+          <DataTemplate x:DataType="local:DuplicateItem">
+            <Border Style="{StaticResource CardStyle}" Padding="16,12">
+              <StackPanel Spacing="4">
+                <Grid ColumnSpacing="16">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                  <TextBlock Grid.Column="1" Text="{x:Bind Detail}" Style="{StaticResource SecondaryTextStyle}" VerticalAlignment="Center" />
+                </Grid>
+                <ItemsControl ItemsSource="{x:Bind Files}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="local:DiskFileItem">
+                      <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="32" />
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox MinWidth="0" VerticalAlignment="Center" IsChecked="{x:Bind IsSelected, Mode=TwoWay}" AutomationProperties.Name="{x:Bind Path}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Path}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Path}" />
+                        <TextBlock Grid.Column="2" Text="{x:Bind Detail}" Style="{StaticResource SecondaryTextStyle}" VerticalAlignment="Center" />
+                        <Button Grid.Column="3" Style="{StaticResource SubtleButtonStyle}" Padding="8" Tag="{x:Bind Path}" Click="OnShowInExplorer"
+                                AutomationProperties.Name="Open in File Explorer" ToolTipService.ToolTip="Open in File Explorer">
+                          <FontIcon Glyph="&#xE838;" FontSize="16" />
+                        </Button>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ListView.ItemTemplate>
+      </ListView>
+      <TextBlock x:Name="Empty" Grid.Row="3" Style="{StaticResource SecondaryTextStyle}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </Grid>
+    <local:MoveBar x:Name="Bar" Grid.Row="1" />
+  </Grid>
+</Page>

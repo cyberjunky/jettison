@@ -65,6 +65,15 @@ public static partial class DemoMode
         for (int i = 0; i < 25; i++) Make("LOCALAPPDATA", $@"npm-cache\_cacache\content-v2\{i:x4}", random.Next(300, 2500));
         Make("LOCALAPPDATA", @"Contoso Notes-updater\pending\setup.exe", 32000);
 
+        Make("USERPROFILE", @"Videos\Holiday 2025.mp4", 3_400_000, 300);
+        Make("USERPROFILE", @"Videos\Drone\coast.mov", 1_900_000, 200);
+        Make("USERPROFILE", @"Downloads\linux-desktop.iso", 2_700_000, 40);
+        Make("USERPROFILE", @"Documents\Archive\projects.zip", 820_000, 500);
+        Make("LOCALAPPDATA", @"Contoso Games\world.pak", 5_200_000, 60);
+        foreach (string copy in (string[])[@"Pictures\2024\IMG_2041.raw", @"Pictures\Best of\IMG_2041.raw", @"Downloads\IMG_2041 (1).raw"])
+            Make("USERPROFILE", copy, 48_000, random.Next(30, 600));
+        foreach (string copy in (string[])[@"Downloads\manual.pdf", @"Documents\manual.pdf"]) Make("USERPROFILE", copy, 21_000, random.Next(30, 600));
+
         Make("PROGRAMFILES", @"Fabrikam Photo Studio\plugins\filters.dat", 18000, 400);
         Make("PROGRAMFILES", @"Fabrikam Photo Studio\readme.txt", 12, 400);
         Make("PROGRAMFILES", @"Contoso Notes\notes.exe", 900);

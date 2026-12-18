@@ -110,6 +110,16 @@ public static unsafe class FileSystem
         return IsAt(handle, file.Path) ? MarkDeleted(handle) : RemoveResult.Changed;
     }
 
+    /// <summary>"Removed" (it could be) if this is still the file of the scan, at its real place; otherwise what is wrong.</summary>
+    public static RemoveResult CheckSame(string path, long lastWriteUtcTicks)
+    {
+        using var handle = CreateFile(Long(path), FILE_READ_ATTRIBUTES, FILE_SHARE_ALL, 0, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, 0);
+        if (handle.IsInvalid) return Error(Marshal.GetLastPInvokeError());
+        if (!GetFileInformationByHandle(handle, out var info)) return RemoveResult.Failed;
+        return (info.Attributes & (uint)(FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0
+            && DateTime.FromFileTimeUtc(info.LastWriteTime).Ticks == lastWriteUtcTicks && IsAt(handle, path) ? RemoveResult.Removed : RemoveResult.Changed;
+    }
+
     /// <summary>Removes a folder if it is empty and not a link.</summary>
     public static RemoveResult RemoveEmptyFolder(string path)
     {

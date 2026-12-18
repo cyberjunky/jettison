@@ -33,6 +33,8 @@ public partial class App : Application
     public Settings Settings { get; private set; } = null!;
     public BackupStore Backups { get; private set; } = null!;
     public CleanSession Session { get; private set; } = null!;
+    public LargeFilesTool LargeFiles { get; private set; } = null!;
+    public DuplicatesTool Duplicates { get; private set; } = null!;
     public DonatePrompt Donate { get; private set; } = null!;
     public Updater Updates { get; private set; } = null!;
     public static string IconPath => Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
@@ -53,12 +55,16 @@ public partial class App : Application
             ? BackupStore.ForFolder(Path.Combine(folder, "backups"))
             : BackupStore.ForThisPc(Core.Sys.CleanContext.ProcessIsElevated);
         Session = new CleanSession(this);
+        LargeFiles = new LargeFilesTool(this);
+        Duplicates = new DuplicatesTool(this);
 
         Updates = new Updater(this);
         MainWindow = new MainWindow();
         MainWindow.Closed += (_, _) =>
         {
             Session.Cancel();
+            LargeFiles.Cancel();
+            Duplicates.Cancel();
             MainWindow.SavePlacement();
         };
         MainWindow.Activated += (_, e) =>

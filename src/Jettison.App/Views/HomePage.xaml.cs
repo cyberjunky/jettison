@@ -91,7 +91,7 @@ public sealed partial class HomePage : Page
                 : $"{Format.Bytes(waiting.Sum(f => f.Size))} more can be cleaned when you close {ProgramNames.Join(waiting.Select(f => _session.WaitsFor(f)!))}.";
 
             IdleGlyph.Glyph = ready.Count > 0 ? "" : "";
-            IdleTitle.Text = ready.Count > 0 ? (files > 0 ? $"{Format.Bytes(ready.Sum(f => f.Size))} can be cleaned" : $"{Format.Count(entries, "registry entry", "registry entries")} can be cleaned")
+            IdleTitle.Text = ready.Count > 0 ? (files > 0 ? $"{(ready.Sum(f => f.Size) is > 0 and var size ? Format.Bytes(size) : Format.Count(files, "item"))} can be cleaned" : $"{Format.Count(entries, "registry entry", "registry entries")} can be cleaned")
                 : cleaned ? "All clean" : "Nothing to clean now";
             string chosen = (files, entries) switch
             {
@@ -138,7 +138,9 @@ public sealed partial class HomePage : Page
         ReportInfo.Message = $"{Format.Count(report.Removed, "item")} removed, {Format.Bytes(report.BytesFreed)} freed."
             + (report.Skipped > 0 ? $" {Format.Count(report.Skipped, "item")} stayed, mostly because Windows or a program is using them. That is normal; the log has the details." : "")
             + (report.BackupFolder is not null ? " You can restore from Backups." : "")
-            + (report.Done.Any(f => f is DockerFinding) ? " Docker can use the space it freed again, but its disk file on this PC may stay as large as it is." : "")
+            + (report.DockerDiskFreed is { } smaller ? $" The disk file of Docker is {Format.Bytes(smaller)} smaller."
+                : report.DockerDiskProblem is { } problem ? $" The disk file of Docker did not get smaller: {problem}."
+                : report.Done.Any(f => f is DockerFinding) ? " Docker can use the space it freed again, but Windows only gets it back when you also clean “Docker disk file”." : "")
             + (report.Done.Any(f => f is RegistryFinding) ? " Windows can keep using some removed registry entries until you restart." : "");
     }
 

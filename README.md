@@ -43,7 +43,8 @@ Setup asks for administrator rights, downloads the version for your computer (x6
 | **Apps** | Caches of desktop apps (Discord, Slack, Visual Studio Code and others), installers left by updaters, Steam, Epic Games, Adobe | Yes |
 | **Developer tools** | Download and build caches of npm, NuGet, pip, Yarn, pnpm, Gradle, Cargo, Go and Visual Studio | No |
 | **Docker** | Stopped containers, untagged and unused images, build cache | No |
-| | Unused volumes | Never |
+| | Unused volumes, disks of a Docker engine that is not used any more | Never |
+| | Disk file of Docker: made smaller, so Windows gets the space back | No |
 | **Leftovers** | Folders in Program Files and AppData without an installed program | Never |
 | | Empty folders | No |
 | | Broken shortcuts | Yes |
@@ -52,6 +53,15 @@ Setup asks for administrator rights, downloads the version for your computer (x6
 | | COM components | Never |
 
 Cleaning the registry is tidying up. It does not make Windows faster. Entries are removed right away, but Windows and File Explorer can keep using what they already loaded, such as context menu commands and firewall rules, until you restart.
+
+## Large files and duplicates
+
+Two pages apart from the cleanup, for your own files. Choose your files, a drive or a folder, and scan.
+
+- **Large files** shows the 500 largest files, and the size of every folder. Open a folder to see what is in it.
+- **Duplicates** finds files of 1 MB and more with exactly the same contents; names do not matter. Select copies yourself, or keep the oldest or newest of each. One copy always stays. Files that are only online (OneDrive) are not downloaded, and Windows, programs, hidden folders and `node_modules` are left out.
+
+What you select goes to the Recycle Bin, so the space is free after you empty it. If a file does not fit in it, Windows asks before deleting it for good. Files of Windows and of programs, and everything under *Never clean*, cannot be selected. Nothing is ever selected for you.
 
 ## How it stays safe
 
@@ -64,7 +74,9 @@ Cleaning the registry is tidying up. It does not make Windows faster. Entries ar
 
 **Leftovers are a best guess.** Jettison compares folders with installed programs, Store apps, services, scheduled tasks, shortcuts, `PATH` and running programs. A portable program that you never installed can still look like a leftover. Check each one; game saves and crypto wallets often live in these folders.
 
-**Docker** is only looked at while it runs; Jettison does not start it. It asks the Docker Engine on your own PC and never forces anything, so what a container uses stays. Nothing of Docker can be backed up. Docker Desktop keeps everything in one disk file, which may not get smaller right away after a cleanup.
+**Docker** is only looked at while it runs; Jettison does not start it. It asks the Docker Engine on your own PC and never forces anything, so what a container uses stays. What you remove in Docker cannot be backed up.
+
+Docker Desktop keeps everything in one disk file, which does not get smaller by itself. *Docker disk file* takes care of that: Docker Desktop stops, Windows drops the free part of the file, and Docker Desktop starts again. Containers that were running stop; whether they start again depends on their restart policy. This works with the WSL 2 engine. If Jettison runs as administrator and Docker is not in Program Files, quit Docker Desktop yourself first. Data of Docker VMM and of Windows containers is not touched: use *Troubleshoot → Clean up data* in Docker Desktop.
 
 ## Backups
 

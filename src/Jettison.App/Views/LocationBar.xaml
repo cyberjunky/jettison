@@ -1,0 +1,20 @@
+<UserControl x:Class="Jettison.App.Views.LocationBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Spacing="12">
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <ComboBox x:Name="Places" Width="280" AutomationProperties.Name="Where to look" />
+      <Button x:Name="ChooseButton" Content="Choose a folder" Click="OnChoose" />
+      <Button x:Name="ScanButton" Content="Scan" MinWidth="110" Style="{StaticResource AccentButtonStyle}" Click="OnScan">
+        <Button.KeyboardAccelerators>
+          <KeyboardAccelerator Key="F5" />
+        </Button.KeyboardAccelerators>
+      </Button>
+      <Button x:Name="CancelButton" Content="Cancel" MinWidth="110" Click="OnCancel" />
+    </StackPanel>
+    <StackPanel x:Name="Busy" Spacing="6">
+      <ProgressBar x:Name="Bar" AutomationProperties.Name="Progress" />
+      <TextBlock x:Name="BusyText" Style="{StaticResource SecondaryTextStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -61,6 +61,133 @@ public class DockerTests
 
     private Sandbox Pc() => new(docker: new DockerEngine(_engine));
 
+    /// <summary>Finds the disk file like the real one, but there is no Docker Desktop to stop and the file is not a real disk.</summary>
+    private sealed class FakeDesktop : DockerDesktop
+    {
+        public List<string> Steps { get; } = [];
+        public bool Running { get; set; } = true;
+        public string? StopProblem { get; set; }
+        public string? CompactProblem { get; set; }
+
+        public override bool IsRunning() => Running;
+
+        protected override string? Stop(CleanContext context, out string? app, CancellationToken ct)
+        {
+            app = StopProblem is null ? "app" : null;
+            Steps.Add("stop");
+            return StopProblem;
+        }
+
+        protected override void Start(string app) => Steps.Add("start");
+
+        protected override string? Compact(string path)
+        {
+            Steps.Add("compact");
+            if (CompactProblem is null) using (var f = File.OpenWrite(path)) f.SetLength(400);
+            return CompactProblem;
+        }
+
+        public string? RealCompact(string path) => base.Compact(path);
+    }
+
+    private readonly FakeDesktop _desktop = new();
+
+    private Sandbox PcWithDisk()
+    {
+        var pc = new Sandbox(docker: new DockerEngine(_engine), dockerDesktop: _desktop);
+        pc.File_("LOCALAPPDATA", @"Docker\wsl\disk\docker_data.vhdx", content: new string('x', 1000));
+        using var key = pc.Key(Microsoft.Win32.RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Lxss\{1}");
+        key.SetValue("DistributionName", "docker-desktop");
+        key.SetValue("BasePath", @"\\?\" + pc.Path_("LOCALAPPDATA", @"Docker\wsl\main"));
+        return pc;
+    }
+
+    [TestMethod]
+    public async Task TheDiskFileIsMadeSmallerAfterEverythingElse()
+    {
+        using var pc = PcWithDisk();
+        var result = await pc.ScanAsync();
+        var disk = (DockerFinding)result.In("docker.disk").Single();
+        Assert.AreEqual(1000, disk.FileSize);
+        Assert.AreEqual(1, disk.RunningContainers);
+        Assert.IsFalse(disk.Selected);
+
+        var report = await pc.CleanAsync([disk, .. result.In("docker.images")]);
+        CollectionAssert.AreEqual(new[] { "stop", "compact", "start" }, _desktop.Steps);
+        CollectionAssert.AreEqual(new[] { "DELETE images/db:1", "DELETE images/db:latest" }, _engine.Changes);
+        Assert.AreEqual(600, report.BytesFreed, "what Windows got back, not what Docker removed inside");
+        Assert.AreEqual(600, report.DockerDiskFreed);
+        StringAssert.Matches(File.ReadAllText(report.LogFile!), new(@"removed .*shrunk ", System.Text.RegularExpressions.RegexOptions.Singleline));
+    }
+
+    [TestMethod]
+    public async Task DockerStartsAgainWhenTheDiskCannotBeMadeSmaller()
+    {
+        using var pc = PcWithDisk();
+        _desktop.CompactProblem = "broken";
+        var result = await pc.ScanAsync();
+        var report = await pc.CleanAsync([.. result.In("docker.images"), .. result.In("docker.disk")]);
+        CollectionAssert.AreEqual(new[] { "stop", "compact", "start" }, _desktop.Steps);
+        Assert.AreEqual(700, report.BytesFreed);
+        Assert.IsNull(report.DockerDiskFreed);
+        Assert.AreEqual(1, report.Skipped);
+    }
+
+    [TestMethod]
+    public async Task TheDiskStaysWhenDockerDoesNotStop()
+    {
+        using var pc = PcWithDisk();
+        _desktop.StopProblem = "still busy";
+        var report = await pc.CleanAsync((await pc.ScanAsync()).In("docker.disk"));
+        CollectionAssert.AreEqual(new[] { "stop" }, _desktop.Steps);
+        Assert.AreEqual(0, report.BytesFreed);
+        StringAssert.Contains(File.ReadAllText(report.LogFile!), "still busy");
+    }
+
+    [TestMethod]
+    public async Task TheDiskIsAlsoFoundWhenDockerDoesNotRun()
+    {
+        _engine.Down = true;
+        _desktop.Running = false;
+        using var pc = PcWithDisk();
+        await pc.CleanAsync((await pc.ScanAsync()).In("docker.disk"));
+        CollectionAssert.AreEqual(new[] { "compact" }, _desktop.Steps, "what did not run is not started");
+    }
+
+    [TestMethod]
+    [DataRow("""{ "EngineTypeWindows": "wsl2" }""", 2)]
+    [DataRow("""{ "WslEngineEnabled": true }""", 2)]
+    [DataRow("""{ "EngineTypeWindows": "hyperv" }""", 0)]
+    [DataRow("{}", 0)]
+    [DataRow("not json", 0)]
+    public async Task DisksOfAnotherEngineAreOnlyFoundWhenDockerUsesWsl(string settings, int expected)
+    {
+        using var pc = PcWithDisk();
+        pc.File_("APPDATA", @"Docker\settings-store.json", content: settings);
+        string hyperV = pc.File_("PROGRAMDATA", @"DockerDesktop\vm-data\DockerDesktop.vhdx");
+        pc.File_("LOCALAPPDATA", @"Docker\wsl\data\ext4.vhdx");
+        pc.Settings.Categories["docker.olddisks"] = true;
+        var found = (await pc.ScanAsync()).In("docker.olddisks");
+        Assert.HasCount(expected, found);
+        Assert.IsFalse(found.Any(f => f.Selected), "never selected for the user");
+        if (expected == 0) return;
+        var report = await pc.CleanAsync(found);
+        Assert.IsFalse(File.Exists(hyperV));
+        Assert.IsNotNull(report.BackupFolder);
+        Assert.IsTrue(File.Exists(pc.Path_("LOCALAPPDATA", @"Docker\wsl\disk\docker_data.vhdx")));
+    }
+
+    [TestMethod]
+    public void WindowsCompactsARealDiskWithoutAdministratorRights()
+    {
+        using var pc = new Sandbox();
+        string path = Path.Combine(pc.Root, "real.vhdx");
+        VirtualDisk.Create(path, 64L << 20);
+        Assert.IsNull(_desktop.RealCompact(path));
+        File.WriteAllText(path, "not a disk");
+        StringAssert.Contains(_desktop.RealCompact(path), "could not be made smaller");
+    }
+
     [TestMethod]
     public async Task OnlyWhatDockerDoesNotUseIsFound()
     {

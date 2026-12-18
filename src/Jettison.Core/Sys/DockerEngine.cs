@@ -20,11 +20,18 @@ public sealed class DockerEngine(HttpMessageHandler? handler = null)
         UseProxy = false,
         ConnectCallback = async (_, ct) =>
         {
-            var pipe = new NamedPipeClientStream(".", "docker_engine", PipeDirection.InOut, PipeOptions.Asynchronous);
-            try { await pipe.ConnectAsync(1000, ct); return pipe; }
-            catch { await pipe.DisposeAsync(); throw; }
+            // Docker Desktop only makes the general pipe when it may, for example not when it is installed for one user.
+            try { return await ConnectAsync("docker_engine", ct); }
+            catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException) { return await ConnectAsync("dockerDesktopLinuxEngine", ct); }
         },
     };
+
+    private static async Task<Stream> ConnectAsync(string name, CancellationToken ct)
+    {
+        var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        try { await pipe.ConnectAsync(1000, ct); return pipe; }
+        catch { await pipe.DisposeAsync(); throw; }
+    }
 
     /// <summary>False if Docker is not installed or not running. It is never started.</summary>
     public bool IsRunning(CancellationToken ct)
