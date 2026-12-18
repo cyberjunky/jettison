@@ -11,13 +11,14 @@ public sealed record DockerDisk(string Path, long Size);
 
 /// <summary>
 /// Docker Desktop itself. What Docker removes only becomes free inside its disk file: the file stays as large as it was.
-/// To give the space back to Windows, Docker Desktop has to stop for a moment so that the file can be made smaller.
+/// Giving the space back to Windows takes two steps. While Docker runs, its file system has to tell which blocks are free.
+/// After the user quits Docker Desktop, Windows can drop those blocks. Jettison never starts or stops Docker itself.
 /// </summary>
 public class DockerDesktop
 {
     private const string Distributions = @"Software\Microsoft\Windows\CurrentVersion\Lxss";
     private static readonly string[] Processes = ["Docker Desktop", "com.docker.backend"];
-    private static readonly TimeSpan StopTime = TimeSpan.FromMinutes(2), ReleaseTime = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan MarkTime = TimeSpan.FromMinutes(5), ReleaseTime = TimeSpan.FromSeconds(90);
 
     /// <summary>The disk file of the WSL 2 engine, or null. WSL knows where it is, also when the user moved it.</summary>
     public virtual DockerDisk? FindDisk(CleanContext context)
@@ -61,80 +62,55 @@ public class DockerDesktop
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException) { return false; }
     }
 
-    /// <summary>
-    /// Makes the disk file as small as it can be. Stops Docker Desktop if it runs, and starts it again afterwards, whatever happens.
-    /// Returns the bytes that Windows got back, or null with the reason why nothing was done.
-    /// </summary>
-    public (long? Freed, string Why) Shrink(CleanContext context, string path, CancellationToken ct)
+    public virtual bool IsRunning()
     {
-        string? app = null;
-        bool wasRunning = IsRunning();
-        if (wasRunning && Stop(context, out app, ct) is { } problem) { Restart(); return (null, problem); }
-        try
-        {
-            if (!WaitUntilFree(path, ct)) return (null, "Windows (WSL) still uses the disk file of Docker; try again later or after a restart");
-            long before = new FileInfo(path).Length;
-            if (Compact(path) is { } failed) return (null, failed);
-            return (Math.Max(0, before - new FileInfo(path).Length), "");
-        }
-        finally { Restart(); }
-
-        void Restart() { if (app is not null) Start(app); }
-    }
-
-    public virtual bool IsRunning() => Find() is not null;
-
-    /// <summary>The folder of the running Docker Desktop, or "" if Windows does not tell. Null if it does not run.</summary>
-    private static string? Find()
-    {
-        string? found = null;
+        bool found = false;
         foreach (string name in Processes)
-            foreach (var process in Process.GetProcessesByName(name))
-                using (process)
-                {
-                    found ??= "";
-                    try
-                    {
-                        // <folder>\Docker Desktop.exe, <folder>\frontend\Docker Desktop.exe, <folder>\resources\com.docker.backend.exe
-                        for (string? folder = Path.GetDirectoryName(process.MainModule?.FileName); folder is not null; folder = Path.GetDirectoryName(folder))
-                            if (File.Exists(Cli(folder)) && File.Exists(App(folder))) return folder;
-                    }
-                    catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { }   // no access, or it just ended
-                }
+            foreach (var process in Process.GetProcessesByName(name)) using (process) found = true;
         return found;
     }
 
-    private static string Cli(string folder) => Path.Combine(folder, "resources", "bin", "docker.exe");
-    private static string App(string folder) => Path.Combine(folder, "Docker Desktop.exe");
-
-    /// <summary>Asks Docker Desktop to stop. Returns the problem, or null. <paramref name="app"/> is what to start again afterwards.</summary>
-    protected virtual string? Stop(CleanContext context, out string? app, CancellationToken ct)
+    /// <summary>
+    /// Lets the file system of Docker tell which blocks it no longer uses (a trim). Changes no data, and Docker keeps running.
+    /// Returns the problem, or null.
+    /// </summary>
+    public virtual string? MarkFree(CancellationToken ct)
     {
-        app = null;
-        const string byHand = "quit Docker Desktop from its icon in the notification area, and try again";
-        if (Find() is not { Length: > 0 } folder) return byHand;
-        // Docker can be installed in a folder that every program can write to. Never run anything from there as administrator.
-        if (context.IsElevated && !PathGuard.IsInside(folder, context["PROGRAMFILES"])) return byHand;
-
-        ct.ThrowIfCancellationRequested();
-        app = App(folder);
+        if (!IsRunning()) return "Docker Desktop is not running";   // asking WSL would start it
+        // Every writable disk once. Without a disk besides the one with the system, the data was not reached.
+        const string script = "seen=' '; data=0; while read -r dev dir type opts rest; do "
+            + "[ \"$type\" = ext4 ] || continue; case \"$opts\" in rw|rw,*) ;; *) continue ;; esac; "
+            + "case \"$seen\" in *\" $dev \"*) continue ;; esac; seen=\"$seen$dev \"; "
+            + "fstrim \"$dir\" || exit 1; [ \"$dir\" = / ] || data=1; done < /proc/mounts; [ $data = 1 ]";
         try
         {
-            using var stop = Process.Start(new ProcessStartInfo(Cli(folder), "desktop stop") { CreateNoWindow = true, UseShellExecute = false });
-            if (stop is null) return byHand;
-            if (!stop.WaitForExit(StopTime)) { stop.Kill(); return "Docker Desktop did not stop"; }
-            // Older versions do not know this command. Then it still runs, and there is nothing to start again.
-            if (stop.ExitCode != 0 && IsRunning()) { app = null; return byHand; }
-            return null;
+            var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "wsl.exe")) { CreateNoWindow = true, UseShellExecute = false };
+            foreach (string argument in (string[])["-d", "docker-desktop", "-u", "root", "--exec", "sh", "-c", script]) start.ArgumentList.Add(argument);
+            using var trim = Process.Start(start);
+            if (trim is null) return "WSL could not be started";
+            for (var clock = Stopwatch.StartNew(); !trim.WaitForExit(200);)
+            {
+                if (!ct.IsCancellationRequested && clock.Elapsed < MarkTime) continue;
+                trim.Kill();
+                ct.ThrowIfCancellationRequested();
+                return "marking the free space took too long";
+            }
+            return trim.ExitCode == 0 ? null : "the free space in it could not be marked";
         }
-        catch (Win32Exception) { app = null; return byHand; }
+        catch (Win32Exception) { return "WSL could not be started"; }
     }
 
-    /// <summary>Through Explorer, so Docker Desktop does not run as administrator when this app does.</summary>
-    protected virtual void Start(string app)
+    /// <summary>
+    /// Makes the disk file smaller by the free space that is marked in it. Only when the user has quit Docker Desktop.
+    /// Returns the bytes that Windows got back, or null with the reason why nothing was done.
+    /// </summary>
+    public (long? Freed, string Why) Shrink(string path, CancellationToken ct)
     {
-        try { Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"\"{app}\"")?.Dispose(); }
-        catch (Win32Exception) { }
+        if (IsRunning()) return (null, "Docker Desktop is running");
+        if (!WaitUntilFree(path, ct)) return (null, "Windows (WSL) still uses the disk file of Docker; try again later or after a restart");
+        long before = new FileInfo(path).Length;
+        if (Compact(path) is { } failed) return (null, failed);
+        return (Math.Max(0, before - new FileInfo(path).Length), "");
     }
 
     /// <summary>WSL lets go of the file a while after Docker stopped. Other Linux systems keep running, so WSL is not shut down for it.</summary>

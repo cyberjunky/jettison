@@ -83,22 +83,6 @@ public static class Ui
             Content = new ScrollViewer { Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap } },
         }) == ContentDialogResult.Primary;
 
-    /// <summary>The same with a choice below the text. Returns whether the user agreed, and the choice.</summary>
-    public static async Task<(bool Agreed, bool Also)> ConfirmAsync(string title, string message, string primary, bool destructive, string choice, bool chosen)
-    {
-        var box = new CheckBox { IsChecked = chosen, Content = new TextBlock { Text = choice, TextWrapping = TextWrapping.Wrap } };
-        bool agreed = await ShowDialogAsync(new ContentDialog
-        {
-            Title = title, PrimaryButtonText = primary, CloseButtonText = "Cancel",
-            DefaultButton = destructive ? ContentDialogButton.Close : ContentDialogButton.Primary,
-            Content = new ScrollViewer
-            {
-                Content = new StackPanel { Spacing = 16, Children = { new TextBlock { Text = message.TrimEnd(), TextWrapping = TextWrapping.Wrap }, box } },
-            },
-        }) == ContentDialogResult.Primary;
-        return (agreed, box.IsChecked == true);
-    }
-
     /// <summary>By full path: this app can run as administrator, so it must not start whatever happens to have this name.</summary>
     private static string WindowsProgram(string name) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), name);
 

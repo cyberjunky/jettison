@@ -122,8 +122,7 @@ public sealed partial class CleanSession(App app) : ObservableObject
             await Ui.MessageAsync("Close these programs first", $"What you selected belongs to {ProgramNames.Join(waiting.Select(f => WaitsFor(f)!))}. Close it completely, also in the notification area, and try again.");
             return;
         }
-        if (await ConfirmAsync(cleaner, findings, waiting) is not { } confirmed || IsBusy) return;
-        findings = confirmed;
+        if (!await ConfirmAsync(cleaner, findings, waiting) || IsBusy) return;
 
         (Activity, Percent, Bytes) = ("", 0, 0);
         SetState(SessionState.Cleaning);
@@ -149,13 +148,9 @@ public sealed partial class CleanSession(App app) : ObservableObject
         await RefreshRunningAsync();
     }
 
-    /// <summary>What the user agreed to clean, or null. Can offer to make Docker's disk file smaller as well.</summary>
-    private async Task<IReadOnlyList<Finding>?> ConfirmAsync(Cleaner cleaner, IReadOnlyList<Finding> findings, List<Finding> waiting)
+    private async Task<bool> ConfirmAsync(Cleaner cleaner, IReadOnlyList<Finding> findings, List<Finding> waiting)
     {
         var disk = findings.OfType<DockerFinding>().FirstOrDefault(d => d.Kind == DockerKind.Disk);
-        // Without this, what Docker removes does not give Windows any space.
-        var offer = disk is null && findings.Any(f => f is DockerFinding)
-            ? Result?.In(DockerScanner.Disk.Id).OfType<DockerFinding>().FirstOrDefault() : null;
         var backedUp = findings.Where(cleaner.BacksUp).ToList();
         var lost = findings.Where(f => !cleaner.BacksUp(f) && f != disk).ToList();
 
@@ -166,21 +161,13 @@ public sealed partial class CleanSession(App app) : ObservableObject
         if (docker > 0) lines.Add($"{Format.Count(docker, "Docker item")}, {Format.Bytes(findings.OfType<DockerFinding>().Sum(f => f.Size))}");
         if (entries > 0) lines.Add(Format.Count(entries, "registry entry", "registry entries"));
         string text = lines.Count == 0 ? "" : string.Join("\n", lines) + "\n\n";
-        if (disk is not null) text += $"The disk file of Docker is made as small as possible. {Restarts(disk)}\n\n";
+        if (disk is not null) text += "The disk file of Docker gets smaller if you have quit Docker Desktop. While it runs, only the free space in it is marked.\n\n";
 
         if (backedUp.Count > 0) text += $"Backed up first, so you can restore it: {Names(backedUp)}.\n\n";
         if (lost.Count > 0) text += $"Removed for good, without a backup: {Names(lost)}.\n\n";
         if (waiting.Count > 0) text += $"Not now, because the program is open: {ProgramNames.Join(waiting.Select(f => WaitsFor(f)!))} ({Format.Bytes(waiting.Sum(f => f.Size))}).\n\n";
         text += "Files that are in use or changed since the scan are always kept.";
-        bool destructive = lost.Any(f => f is RecycleBinFinding or DockerFinding);
-        if (offer is null) return await Ui.ConfirmAsync("Clean the selected items?", text, "Clean", destructive) ? findings : null;
-
-        var (agreed, also) = await Ui.ConfirmAsync("Clean the selected items?", text, "Clean", destructive,
-            $"Also give the space back to Windows, by making the disk file of Docker smaller. {Restarts(offer)}", offer.RunningContainers == 0);
-        return !agreed ? null : also ? findings.Append(offer).ToList() : findings;
-
-        static string Restarts(DockerFinding d) => "If Docker Desktop is running, it stops for this and starts again"
-            + (d.RunningContainers == 0 ? "." : $". {Format.Count(d.RunningContainers, "running container")} will stop, and may not start again by itself.");
+        return await Ui.ConfirmAsync("Clean the selected items?", text, "Clean", destructive: lost.Any(f => f is RecycleBinFinding or DockerFinding));
 
         static string Names(IEnumerable<Finding> f)
         {

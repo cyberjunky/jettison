@@ -61,24 +61,21 @@ public class DockerTests
 
     private Sandbox Pc() => new(docker: new DockerEngine(_engine));
 
-    /// <summary>Finds the disk file like the real one, but there is no Docker Desktop to stop and the file is not a real disk.</summary>
+    /// <summary>Finds the disk file like the real one, but there is no Docker Desktop and the file is not a real disk.</summary>
     private sealed class FakeDesktop : DockerDesktop
     {
         public List<string> Steps { get; } = [];
         public bool Running { get; set; } = true;
-        public string? StopProblem { get; set; }
+        public string? MarkProblem { get; set; }
         public string? CompactProblem { get; set; }
 
         public override bool IsRunning() => Running;
 
-        protected override string? Stop(CleanContext context, out string? app, CancellationToken ct)
+        public override string? MarkFree(CancellationToken ct)
         {
-            app = StopProblem is null ? "app" : null;
-            Steps.Add("stop");
-            return StopProblem;
+            Steps.Add("mark");
+            return MarkProblem;
         }
-
-        protected override void Start(string app) => Steps.Add("start");
 
         protected override string? Compact(string path)
         {
@@ -103,55 +100,51 @@ public class DockerTests
     }
 
     [TestMethod]
-    public async Task TheDiskFileIsMadeSmallerAfterEverythingElse()
+    public async Task WhileDockerRunsItsFreeSpaceIsOnlyMarked()
     {
         using var pc = PcWithDisk();
         var result = await pc.ScanAsync();
         var disk = (DockerFinding)result.In("docker.disk").Single();
         Assert.AreEqual(1000, disk.FileSize);
-        Assert.AreEqual(1, disk.RunningContainers);
         Assert.IsFalse(disk.Selected);
 
         var report = await pc.CleanAsync([disk, .. result.In("docker.images")]);
-        CollectionAssert.AreEqual(new[] { "stop", "compact", "start" }, _desktop.Steps);
+        CollectionAssert.AreEqual(new[] { "mark" }, _desktop.Steps);
         CollectionAssert.AreEqual(new[] { "DELETE images/db:1", "DELETE images/db:latest" }, _engine.Changes);
-        Assert.AreEqual(600, report.BytesFreed, "what Windows got back, not what Docker removed inside");
-        Assert.AreEqual(600, report.DockerDiskFreed);
-        StringAssert.Matches(File.ReadAllText(report.LogFile!), new(@"removed .*shrunk ", System.Text.RegularExpressions.RegexOptions.Singleline));
-    }
-
-    [TestMethod]
-    public async Task DockerStartsAgainWhenTheDiskCannotBeMadeSmaller()
-    {
-        using var pc = PcWithDisk();
-        _desktop.CompactProblem = "broken";
-        var result = await pc.ScanAsync();
-        var report = await pc.CleanAsync([.. result.In("docker.images"), .. result.In("docker.disk")]);
-        CollectionAssert.AreEqual(new[] { "stop", "compact", "start" }, _desktop.Steps);
-        Assert.AreEqual(700, report.BytesFreed);
+        Assert.IsTrue(report.DockerDiskMarked);
         Assert.IsNull(report.DockerDiskFreed);
-        Assert.AreEqual(1, report.Skipped);
+        Assert.IsFalse(report.Done.Contains(disk), "it still has to be made smaller");
     }
 
     [TestMethod]
-    public async Task TheDiskStaysWhenDockerDoesNotStop()
+    public async Task FreeSpaceIsMarkedAfterRemovingSomethingInDocker()
     {
         using var pc = PcWithDisk();
-        _desktop.StopProblem = "still busy";
-        var report = await pc.CleanAsync((await pc.ScanAsync()).In("docker.disk"));
-        CollectionAssert.AreEqual(new[] { "stop" }, _desktop.Steps);
-        Assert.AreEqual(0, report.BytesFreed);
-        StringAssert.Contains(File.ReadAllText(report.LogFile!), "still busy");
+        var report = await pc.CleanAsync((await pc.ScanAsync()).In("docker.images"));
+        CollectionAssert.AreEqual(new[] { "mark" }, _desktop.Steps);
+        Assert.IsTrue(report.DockerDiskMarked);
+
+        _desktop.MarkProblem = "no luck";
+        report = await pc.CleanAsync((await pc.ScanAsync()).In("docker.dangling"));
+        Assert.IsFalse(report.DockerDiskMarked);
+        Assert.AreEqual("no luck", report.DockerDiskProblem);
     }
 
     [TestMethod]
-    public async Task TheDiskIsAlsoFoundWhenDockerDoesNotRun()
+    public async Task TheDiskGetsSmallerAfterDockerIsQuit()
     {
         _engine.Down = true;
         _desktop.Running = false;
         using var pc = PcWithDisk();
-        await pc.CleanAsync((await pc.ScanAsync()).In("docker.disk"));
-        CollectionAssert.AreEqual(new[] { "compact" }, _desktop.Steps, "what did not run is not started");
+        var report = await pc.CleanAsync((await pc.ScanAsync()).In("docker.disk"));
+        CollectionAssert.AreEqual(new[] { "compact" }, _desktop.Steps);
+        Assert.AreEqual(600, report.DockerDiskFreed);
+        Assert.AreEqual(600, report.BytesFreed);
+
+        _desktop.CompactProblem = "broken";
+        report = await pc.CleanAsync((await pc.ScanAsync()).In("docker.disk"));
+        Assert.AreEqual("broken", report.DockerDiskProblem);
+        Assert.AreEqual(0, report.BytesFreed);
     }
 
     [TestMethod]

@@ -23,6 +23,9 @@ public sealed class CleanReport
     /// <summary>How much smaller Docker's disk file became; null if that was not asked or did not work.</summary>
     public long? DockerDiskFreed { get; set; }
 
+    /// <summary>The free space in Docker's disk file is marked: it gets smaller when it is cleaned after the user quits Docker Desktop.</summary>
+    public bool DockerDiskMarked { get; set; }
+
     /// <summary>Why Docker's disk file did not get smaller.</summary>
     public string? DockerDiskProblem { get; set; }
 
@@ -137,6 +140,8 @@ public sealed class Cleaner(CleanContext context, BackupStore backups, AppData d
                     if (finding is FileFinding f && !report.Done.Contains(f)) KeepRest(f);
                 }
             }
+            if (freedInDocker > 0 && !report.DockerDiskMarked && report.DockerDiskProblem is null && context.DockerDesktop is { } docker && docker.IsRunning())
+                MarkDocker(docker);
         }
         catch (OperationCanceledException)
         {
@@ -254,8 +259,22 @@ public sealed class Cleaner(CleanContext context, BackupStore backups, AppData d
             return true;
         }
 
+        void MarkDocker(DockerDesktop desktop)
+        {
+            progress?.Report(new CleanProgress("Marking the free space in the disk file of Docker", Math.Min(1, (double)handled / total), report.BytesFreed));
+            report.DockerDiskProblem = desktop.MarkFree(ct);
+            report.DockerDiskMarked = report.DockerDiskProblem is null;
+            log.WriteLine(report.DockerDiskProblem is { } problem ? $"  Docker disk file: {problem}" : "  Docker disk file: free space marked");
+        }
+
         bool CleanDocker(DockerFinding d)
         {
+            if (d.Kind == DockerKind.Disk && context.DockerDesktop is { } desktop && desktop.IsRunning())
+            {
+                MarkDocker(desktop);
+                Skip(d.Title, "Docker Desktop is running");
+                return false;
+            }
             if (d.Kind == DockerKind.Disk)
                 progress?.Report(new CleanProgress("Making the disk file of Docker smaller. This can take some minutes.", Math.Min(1, (double)handled / total), report.BytesFreed));
             var (freed, why) = new DockerScanner(context).Remove(d, ct);

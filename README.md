@@ -76,7 +76,7 @@ What you select goes to the Recycle Bin, so the space is free after you empty it
 
 **Docker** is only looked at while it runs; Jettison does not start it. It asks the Docker Engine on your own PC and never forces anything, so what a container uses stays. What you remove in Docker cannot be backed up.
 
-Docker Desktop keeps everything in one disk file, which does not get smaller by itself. *Docker disk file* takes care of that: Docker Desktop stops, Windows drops the free part of the file, and Docker Desktop starts again. Containers that were running stop; whether they start again depends on their restart policy. This works with the WSL 2 engine. If Jettison runs as administrator and Docker is not in Program Files, quit Docker Desktop yourself first. Data of Docker VMM and of Windows containers is not touched: use *Troubleshoot → Clean up data* in Docker Desktop.
+Docker Desktop keeps everything in one disk file, which does not get smaller by itself. After you clean something in Docker, Jettison has Docker's file system mark the free space. Then quit Docker Desktop yourself and clean *Docker disk file*: Windows drops the free part. Jettison never stops or starts Docker. This works with the WSL 2 engine. Data of Docker VMM and of Windows containers is not touched: use *Troubleshoot → Clean up data* in Docker Desktop.
 
 ## Backups
 

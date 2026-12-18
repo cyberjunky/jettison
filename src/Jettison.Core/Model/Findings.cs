@@ -110,8 +110,5 @@ public sealed class DockerFinding : Finding
 
     /// <summary>How large the disk file is now. How much of that is free is only known after making it smaller.</summary>
     public long FileSize { get; init; }
-
-    /// <summary>For the disk: how many containers stop when Docker Desktop stops.</summary>
-    public int RunningContainers { get; init; }
     public override long Size => TotalSize;
 }

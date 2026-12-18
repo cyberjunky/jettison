@@ -138,11 +138,15 @@ public sealed partial class HomePage : Page
         ReportInfo.Message = $"{Format.Count(report.Removed, "item")} removed, {Format.Bytes(report.BytesFreed)} freed."
             + (report.Skipped > 0 ? $" {Format.Count(report.Skipped, "item")} stayed, mostly because Windows or a program is using them. That is normal; the log has the details." : "")
             + (report.BackupFolder is not null ? " You can restore from Backups." : "")
-            + (report.DockerDiskFreed is { } smaller ? $" The disk file of Docker is {Format.Bytes(smaller)} smaller."
-                : report.DockerDiskProblem is { } problem ? $" The disk file of Docker did not get smaller: {problem}."
-                : report.Done.Any(f => f is DockerFinding) ? " Docker can use the space it freed again, but Windows only gets it back when you also clean “Docker disk file”." : "")
+            + DockerText(report)
             + (report.Done.Any(f => f is RegistryFinding) ? " Windows can keep using some removed registry entries until you restart." : "");
     }
+
+    private static string DockerText(CleanReport report) =>
+        report.DockerDiskFreed is > 0 and var smaller ? $" The disk file of Docker is {Format.Bytes(smaller)} smaller."
+        : report.DockerDiskFreed is 0 ? " The disk file of Docker did not get smaller: no free space is marked in it. If you removed something in Docker, clean “Docker disk file” once while Docker Desktop runs, and once more after you quit it."
+        : report.DockerDiskMarked ? " To give the free space in Docker back to Windows, quit Docker Desktop and then clean “Docker disk file”."
+        : report.DockerDiskProblem is { } problem ? $" The disk file of Docker did not get smaller: {problem}." : "";
 
     private void OnProgress(object? sender, PropertyChangedEventArgs e)
     {

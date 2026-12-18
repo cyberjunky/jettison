@@ -18,7 +18,7 @@ public sealed class DockerScanner(CleanContext context)
         "Data of containers that are gone, such as databases. This cannot be undone: only remove what you recognize.", "", Safety.Careful);
 
     public static Category Disk { get; } = Cat("docker.disk", "Docker disk file",
-        "Docker keeps everything in one file, which does not get smaller by itself when you remove something. This gives the free part back to Windows. Docker Desktop restarts, and nothing in it is removed.", "\uEDA2");
+        "Docker keeps everything in one file, which does not get smaller by itself when you remove something. This gives the free part back to Windows, after you quit Docker Desktop. Nothing in it is removed.", "\uEDA2");
     public static Category OldDisks { get; } = Cat("docker.olddisks", "Disks of another Docker engine",
         "Left from when Docker used Hyper-V or an older version. All containers, images and volumes of that time are in it.", "\uEDA2", Safety.Careful);
 
@@ -37,11 +37,11 @@ public sealed class DockerScanner(CleanContext context)
             containers = docker.Containers(ct);
             ScanEngine(docker, containers, found, ct);
         }
-        ScanDisks(guard, containers.Count(c => c.State is "running" or "paused" or "restarting"), found);
+        ScanDisks(guard, found);
         return found;
     }
 
-    private void ScanDisks(PathGuard guard, int running, List<Finding> found)
+    private void ScanDisks(PathGuard guard, List<Finding> found)
     {
         if (context.DockerDesktop is not { } desktop) return;
         var disk = desktop.FindDisk(context);
@@ -49,9 +49,8 @@ public sealed class DockerScanner(CleanContext context)
             found.Add(new DockerFinding
             {
                 CategoryId = Disk.Id, Kind = DockerKind.Disk, Id = disk.Path, Title = "Docker disk file", Location = disk.Path, TotalSize = 0, FileSize = disk.Size,
-                RunningContainers = running,
                 Reason = $"Now {Format.Bytes(disk.Size)}. How much of that is free shows afterwards."
-                    + (running == 0 ? "" : $" {Format.Count(running, "running container")} will stop."),
+                    + (desktop.IsRunning() ? " Quit Docker Desktop to make it smaller; while it runs, only the free space is marked." : ""),
             });
 
         // Only when it is certain that Docker uses something else now.
@@ -117,7 +116,7 @@ public sealed class DockerScanner(CleanContext context)
     /// <summary>Removes one finding if it is still the same and not in use. Returns the bytes freed, or null with the reason why it stays.</summary>
     public (long? Freed, string Why) Remove(DockerFinding f, CancellationToken ct)
     {
-        if (f.Kind == DockerKind.Disk) return context.DockerDesktop?.Shrink(context, f.Id, ct) ?? (null, "Docker Desktop is not installed");
+        if (f.Kind == DockerKind.Disk) return context.DockerDesktop?.Shrink(f.Id, ct) ?? (null, "Docker Desktop is not installed");
         if (context.Docker is not { } docker) return (null, "Docker is not running");
         switch (f.Kind)
         {
