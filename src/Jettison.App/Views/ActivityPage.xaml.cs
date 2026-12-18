@@ -14,9 +14,10 @@ public sealed class RunItem(RunRecord run)
     public RunRecord Run { get; } = run;
     private bool IsMove => Run.Kind == FileMover.Kind;
     private bool IsRestore => Run.Kind == "restore";
-    public string Title => IsMove ? $"Moved {Format.Bytes(Run.BytesFreed)} to the Recycle Bin" : IsRestore ? $"Restored {Format.Count(Run.Removed, "item")}"
+    private bool IsDocker => Run.Kind == DockerShrinker.Kind;
+    public string Title => IsDocker ? $"Got {Format.Bytes(Run.BytesFreed)} back from Docker" : IsMove ? $"Moved {Format.Bytes(Run.BytesFreed)} to the Recycle Bin" : IsRestore ? $"Restored {Format.Count(Run.Removed, "item")}"
         : Run.Cancelled ? $"Cancelled after {Format.Bytes(Run.BytesFreed)}" : $"Cleaned {Format.Bytes(Run.BytesFreed)}";
-    public string Detail => (IsRestore ? "From a backup" : $"{Format.Count(Run.Removed, "item")} {(IsMove ? "moved" : "removed")}") + (Run.Skipped > 0 ? $" · {Run.Skipped:N0} kept" : "");
+    public string Detail => IsDocker ? (Run.Skipped > 0 ? "Did not work" : "Its disk file is smaller") : (IsRestore ? "From a backup" : $"{Format.Count(Run.Removed, "item")} {(IsMove ? "moved" : "removed")}") + (Run.Skipped > 0 ? $" · {Run.Skipped:N0} kept" : "");
     public string When => Ui.When(Run.Started);
     public string Duration => (Run.Finished - Run.Started) is var t && t.TotalMinutes >= 1 ? $"{(int)t.TotalMinutes} min {t.Seconds} s" : $"{Math.Max(1, (int)Math.Round(t.TotalSeconds))} s";
     public string Glyph => IsRestore ? "" : Run.Cancelled ? "" : "";

@@ -1,10 +1,11 @@
+using Jettison.Core.Cleaning;
 using Jettison.Core.Model;
 using Jettison.Core.Sys;
 
 namespace Jettison.Core.Scanning;
 
 /// <summary>Finds what Docker keeps without using it. None of it can be backed up, so nothing is selected by default.</summary>
-public sealed class DockerScanner(CleanContext context, DockerEngine docker)
+public sealed class DockerScanner(CleanContext context)
 {
     public static Category Containers { get; } = Cat("docker.containers", "Stopped containers",
         "Containers that have not run for some days. Files that were changed inside them are lost; volumes are kept.", "");
@@ -17,15 +18,21 @@ public sealed class DockerScanner(CleanContext context, DockerEngine docker)
     public static Category Volumes { get; } = Cat("docker.volumes", "Unused volumes",
         "Data of containers that are gone, such as databases. This cannot be undone: only remove what you recognize.", "", Safety.Careful);
 
-    public static IReadOnlyList<Category> Categories { get; } = [Containers, Dangling, Images, BuildCache, Volumes];
+    public static Category Disk { get; } = Cat("docker.disk", "Unused space in Docker's disk file",
+        "Space of things that were removed in Docker before, but that Windows did not get back. Nothing in Docker is removed. Docker is not stopped: if it is busy, this waits until it is not.", "\uEDA2");
+
+    public static IReadOnlyList<Category> Categories { get; } = [Containers, Dangling, Images, BuildCache, Volumes, Disk];
 
     private static Category Cat(string id, string name, string description, string glyph, Safety safety = Safety.Review) =>
         new(id, CleanArea.Files, "Docker", name, description, safety) { Glyph = glyph };
 
-    public List<Finding> Scan(CancellationToken ct)
+    public List<Finding> Scan(PathGuard guard, CancellationToken ct)
     {
         var found = new List<Finding>();
-        if (!docker.IsRunning(ct)) return found;
+        if (context.DockerDesktop is { } desktop && desktop.FindDisk(context) is { } disk && !guard.IsExcluded(disk)
+            && desktop.Reclaimable(disk) is >= DockerShrinker.Smallest and var unused)
+            Add(Disk, DockerKind.Disk, disk, "Unused space", disk, $"The file is {Format.Bytes(new FileInfo(disk).Length)} now.", unused);
+        if (context.Docker is not { } docker || !docker.IsRunning(ct)) return found;
 
         var containers = docker.Containers(ct);
         var cutoff = DateTime.UtcNow.AddDays(-context.Settings.TempDays);
@@ -72,6 +79,7 @@ public sealed class DockerScanner(CleanContext context, DockerEngine docker)
     /// <summary>Removes one finding if it is still the same and not in use. Returns the bytes freed, or null with the reason why it stays.</summary>
     public (long? Freed, string Why) Remove(DockerFinding f, CancellationToken ct)
     {
+        if (context.Docker is not { } docker) return (null, "Docker is not running");
         switch (f.Kind)
         {
             case DockerKind.Container:

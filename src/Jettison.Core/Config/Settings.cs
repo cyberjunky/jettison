@@ -24,6 +24,9 @@ public sealed class Settings
     /// <summary>Ask GitHub every day whether there is a new version. Only tells; never installs.</summary>
     public bool CheckForUpdates { get; set; }
 
+    /// <summary>Something was cleaned in Docker: its disk file can be made smaller as soon as Docker does not use it.</summary>
+    public bool ShrinkDockerDisk { get; set; }
+
     /// <summary>Folders and files that are never touched.</summary>
     public List<string> Exclusions { get; set; } = [];
 

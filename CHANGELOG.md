@@ -2,6 +2,11 @@
 
 All notable changes to Jettison are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- Docker: Windows really gets the space back of what you clean in Docker. Jettison waits until Docker does not use its disk file, a few minutes after the last container stops, and then makes it smaller. It never stops Docker, and you do not have to do anything.
+- Docker: finds space that was removed in Docker before, but that Windows never got back.
+
 ## [0.3.0] - 2026-12-18
 
 - Docker is also found when Docker Desktop is installed for one user only.

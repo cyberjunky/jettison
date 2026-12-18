@@ -133,6 +133,12 @@ public sealed partial class CleanSession(App app) : ObservableObject
             var progress = new Progress<CleanProgress>(p => (Activity, Percent, Bytes) = (p.Activity, p.Fraction * 100, p.BytesFreed));
             LastReport = await cleaner.CleanAsync(findings, progress, cancel.Token);
             Result?.Remove(LastReport.Done);
+            if (LastReport.ShrinkDockerDisk)
+            {
+                app.Settings.ShrinkDockerDisk = true;
+                app.SaveSettings();
+                app.DockerWatcher.Start();
+            }
             // What could not be removed now will not go by trying again: show it, but do not select it.
             foreach (var (old, rest) in LastReport.Left)
             {
@@ -151,7 +157,7 @@ public sealed partial class CleanSession(App app) : ObservableObject
     private async Task<bool> ConfirmAsync(Cleaner cleaner, IReadOnlyList<Finding> findings, List<Finding> waiting)
     {
         var backedUp = findings.Where(cleaner.BacksUp).ToList();
-        var lost = findings.Where(f => !cleaner.BacksUp(f)).ToList();
+        var lost = findings.Where(f => !cleaner.BacksUp(f) && f is not DockerFinding { Kind: DockerKind.Disk }).ToList();
 
         var lines = new List<string>();
         int files = findings.Where(f => f is not (RegistryFinding or DockerFinding)).Sum(f => Math.Max(1, f.Count));

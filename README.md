@@ -44,6 +44,7 @@ Setup asks for administrator rights, downloads the version for your computer (x6
 | **Developer tools** | Download and build caches of npm, NuGet, pip, Yarn, pnpm, Gradle, Cargo, Go and Visual Studio | No |
 | **Docker** | Stopped containers, untagged and unused images, build cache | No |
 | | Unused volumes | Never |
+| | Unused space in Docker's disk file | No |
 | **Leftovers** | Folders in Program Files and AppData without an installed program | Never |
 | | Empty folders | No |
 | | Broken shortcuts | Yes |
@@ -73,7 +74,7 @@ What you select goes to the Recycle Bin, so the space is free after you empty it
 
 **Leftovers are a best guess.** Jettison compares folders with installed programs, Store apps, services, scheduled tasks, shortcuts, `PATH` and running programs. A portable program that you never installed can still look like a leftover. Check each one; game saves and crypto wallets often live in these folders.
 
-**Docker** is only looked at while it runs; Jettison does not start it. It asks the Docker Engine on your own PC and never forces anything, so what a container uses stays. Nothing of Docker can be backed up. Docker Desktop keeps everything in one disk file, which may not get smaller right away after a cleanup.
+**Docker** is only looked at while it runs; Jettison does not start it. It asks the Docker Engine on your own PC and never forces anything, so what a container uses stays. Nothing of Docker can be backed up. Docker Desktop keeps everything in one disk file, which does not get smaller by itself. After cleaning in Docker, Jettison waits until Docker does not use that file, normally about 5 minutes after the last container stops, and then makes it smaller. It never stops or starts Docker. If you close Jettison first, it does this the next time it is open. This works with the WSL 2 engine.
 
 ## Backups
 

@@ -1,4 +1,5 @@
 using System.Net;
+using Jettison.Core.Cleaning;
 using Jettison.Core.Model;
 using Jettison.Core.Sys;
 
@@ -60,6 +61,96 @@ public class DockerTests
     private readonly FakeEngine _engine = new();
 
     private Sandbox Pc() => new(docker: new DockerEngine(_engine));
+
+    /// <summary>Finds the disk file like the real one, but it is not a real disk.</summary>
+    private sealed class FakeDesktop : DockerDesktop
+    {
+        public List<string> Steps { get; } = [];
+        public bool Free { get; set; } = true;
+        public long Unused { get; set; } = 50 << 20;
+        public string? Problem { get; set; }
+
+        public override string? MarkFree(CancellationToken ct) { Steps.Add("mark"); return null; }
+        public override bool IsFree(string path) => Free;
+        public override long Reclaimable(string path) => Unused;
+        public override string? Compact(string path)
+        {
+            Steps.Add("compact");
+            if (Problem is null) using (var f = File.OpenWrite(path)) f.SetLength(400);
+            return Problem;
+        }
+    }
+
+    private readonly FakeDesktop _desktop = new();
+
+    private Sandbox PcWithDisk()
+    {
+        var pc = new Sandbox(docker: new DockerEngine(_engine), dockerDesktop: _desktop);
+        pc.File_("LOCALAPPDATA", @"Docker\wsl\disk\docker_data.vhdx", content: new string('x', 1000));
+        using var key = pc.Key(Microsoft.Win32.RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Lxss\{1}");
+        key.SetValue("DistributionName", "docker-desktop");
+        key.SetValue("BasePath", @"\\?\" + pc.Path_("LOCALAPPDATA", @"Docker\wsl\main"));
+        return pc;
+    }
+
+    [TestMethod]
+    public async Task CleaningInDockerMarksTheSpaceAndPlansTheRest()
+    {
+        using var pc = PcWithDisk();
+        var report = await pc.CleanAsync((await pc.ScanAsync()).In("docker.images"));
+        CollectionAssert.AreEqual(new[] { "mark" }, _desktop.Steps);
+        Assert.IsTrue(report.ShrinkDockerDisk);
+        Assert.AreEqual((700L, 0L), (report.DockerFreed, report.BytesFreed), "Windows does not have it back yet");
+    }
+
+    [TestMethod]
+    public async Task UnusedSpaceIsFoundWithoutDocker()
+    {
+        _engine.Down = true;
+        using var pc = PcWithDisk();
+        var disk = (await pc.ScanAsync()).In("docker.disk").Single();
+        Assert.AreEqual(50 << 20, disk.Size);
+        Assert.IsFalse(disk.Selected);
+        var report = await pc.CleanAsync(disk);
+        Assert.IsTrue(report.ShrinkDockerDisk);
+        Assert.Contains(disk, report.Done);
+        Assert.IsEmpty(_desktop.Steps, "nothing starts WSL");
+        _desktop.Unused = 1 << 20;
+        Assert.IsEmpty((await pc.ScanAsync()).In("docker.disk"), "a little is normal");
+    }
+
+    [TestMethod]
+    public void TheFileIsMadeSmallerWhenDockerDoesNotUseIt()
+    {
+        using var pc = PcWithDisk();
+        var shrinker = new DockerShrinker(pc.Context, pc.Data);
+        _desktop.Free = false;
+        Assert.AreEqual(ShrinkState.Waiting, shrinker.TryShrink().State);
+        Assert.IsEmpty(_desktop.Steps);
+        _desktop.Free = true;
+        Assert.AreEqual(new ShrinkResult(ShrinkState.Done, 600), shrinker.TryShrink());
+        Assert.AreEqual(600, pc.Data.LoadHistory().Single().BytesFreed);
+        _desktop.Problem = "broken";
+        Assert.AreEqual(new ShrinkResult(ShrinkState.Failed, 0, "broken"), shrinker.TryShrink());
+        _desktop.Unused = 0;
+        Assert.AreEqual(ShrinkState.NothingToDo, shrinker.TryShrink().State);
+    }
+
+    [TestMethod]
+    public void ARealDiskIsReadAndCompacted()
+    {
+        using var pc = new Sandbox();
+        var docker = new DockerDesktop();
+        string path = Path.Combine(pc.Root, "real.vhdx");
+        VirtualDisk.Create(path, 64L << 20);
+        Assert.AreEqual(0, docker.Reclaimable(path));
+        Assert.IsTrue(docker.IsFree(path));
+        Assert.IsNull(docker.Compact(path));
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read)) Assert.IsFalse(docker.IsFree(path));
+        File.WriteAllText(path, "not a disk");
+        Assert.AreEqual(0, docker.Reclaimable(path));
+        Assert.IsNotNull(docker.Compact(path));
+    }
 
     [TestMethod]
     public async Task OnlyWhatDockerDoesNotUseIsFound()

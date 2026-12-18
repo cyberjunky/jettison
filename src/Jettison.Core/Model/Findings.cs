@@ -92,7 +92,7 @@ public sealed class RecycleBinFinding : Finding
     public override int Count => ItemCount;
 }
 
-public enum DockerKind { Container, Image, Volume, BuildCache }
+public enum DockerKind { Container, Image, Volume, BuildCache, Disk }
 
 public sealed class DockerFinding : Finding
 {

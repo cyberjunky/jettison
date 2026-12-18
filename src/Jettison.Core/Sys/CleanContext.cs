@@ -35,6 +35,9 @@ public sealed partial class CleanContext
     /// <summary>Null in a sandbox, unless a test supplies one.</summary>
     public DockerEngine? Docker { get; init; }
 
+    /// <summary>Null in a sandbox, unless a test supplies one.</summary>
+    public DockerDesktop? DockerDesktop { get; init; }
+
     public string this[string variable] => _variables.TryGetValue(variable, out var v) ? v : "";
     public string Windows => this["WINDIR"];
 
@@ -83,11 +86,13 @@ public sealed partial class CleanContext
             PersonalFolders = personal.Where(p => p.Length > 3).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
             OwnFolders = ownFolders,
             Docker = new DockerEngine(),
+            DockerDesktop = new DockerDesktop(),
         };
     }
 
     /// <summary>A made-up PC inside one folder and one registry key below HKEY_CURRENT_USER.</summary>
-    public static CleanContext ForSandbox(string folder, string registryKey, Settings settings, bool elevated = true, DockerEngine? docker = null)
+    public static CleanContext ForSandbox(string folder, string registryKey, Settings settings, bool elevated = true, DockerEngine? docker = null,
+        DockerDesktop? dockerDesktop = null)
     {
         string user = Path.Combine(folder, "Users", "Ana");
         var vars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -113,6 +118,7 @@ public sealed partial class CleanContext
             PersonalFolders = [Path.Combine(user, "Documents"), vars["DESKTOP"], Path.Combine(user, "Downloads")],
             OwnFolders = [],
             Docker = docker,
+            DockerDesktop = dockerDesktop,
         };
     }
 

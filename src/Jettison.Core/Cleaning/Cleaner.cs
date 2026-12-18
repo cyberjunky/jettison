@@ -20,6 +20,12 @@ public sealed class CleanReport
     public string? LogFile { get; set; }
     public string? BackupFolder { get; set; }
 
+    /// <summary>What was removed in Docker. Not part of <see cref="BytesFreed"/> if Windows gets it back later.</summary>
+    public long DockerFreed { get; set; }
+
+    /// <summary>Docker's disk file can be made smaller, as soon as Docker does not use it: see <see cref="DockerShrinker"/>.</summary>
+    public bool ShrinkDockerDisk { get; set; }
+
     /// <summary>Findings that are completely dealt with. The others are still there (partly).</summary>
     public List<Finding> Done { get; } = [];
 
@@ -135,6 +141,13 @@ public sealed class Cleaner(CleanContext context, BackupStore backups, AppData d
             report.Cancelled = true;
             log.WriteLine("Cancelled.");
         }
+        // Also when cancelled: what is gone in Docker should become free.
+        if (report.DockerFreed > 0 && report.ShrinkDockerDisk)
+        {
+            progress?.Report(new CleanProgress("Docker: marking the free space", 1, report.BytesFreed));
+            string? problem = context.DockerDesktop!.MarkFree(CancellationToken.None);
+            log.WriteLine(problem is null ? "Docker marked its free space." : $"Docker could not mark its free space now ({problem}); it also does that by itself.");
+        }
 
         backup?.Finish();
         if (backup is { Manifest.Items.Count: > 0 }) report.BackupFolder = backup.Folder;
@@ -248,11 +261,18 @@ public sealed class Cleaner(CleanContext context, BackupStore backups, AppData d
 
         bool CleanDocker(DockerFinding d)
         {
-            if (context.Docker is not { } docker) { Skip(d.Location, "Docker is not running"); return false; }
-            var (freed, why) = new DockerScanner(context, docker).Remove(d, ct);
+            if (d.Kind == DockerKind.Disk)
+            {
+                report.ShrinkDockerDisk = true;
+                log.WriteLine($"  planned  {d.Location}  (as soon as Docker does not use it)");
+                return true;
+            }
+            var (freed, why) = new DockerScanner(context).Remove(d, ct);
             if (freed is null) { Skip(d.Title, why); return false; }
             report.Removed++;
-            report.BytesFreed += freed.Value;
+            report.DockerFreed += freed.Value;
+            if (context.DockerDesktop?.FindDisk(context) is not null) report.ShrinkDockerDisk = true;
+            else report.BytesFreed += freed.Value;   // another engine: not known when Windows gets it back
             log.WriteLine($"  removed  {d.Title}");
             Progress(d.Title, d.Size);
             return true;

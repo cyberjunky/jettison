@@ -35,6 +35,7 @@ public partial class App : Application
     public CleanSession Session { get; private set; } = null!;
     public LargeFilesTool LargeFiles { get; private set; } = null!;
     public DuplicatesTool Duplicates { get; private set; } = null!;
+    public DockerWatcher DockerWatcher { get; private set; } = null!;
     public DonatePrompt Donate { get; private set; } = null!;
     public Updater Updates { get; private set; } = null!;
     public static string IconPath => Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
@@ -57,6 +58,7 @@ public partial class App : Application
         Session = new CleanSession(this);
         LargeFiles = new LargeFilesTool(this);
         Duplicates = new DuplicatesTool(this);
+        DockerWatcher = new DockerWatcher(this);
 
         Updates = new Updater(this);
         MainWindow = new MainWindow();
@@ -76,6 +78,7 @@ public partial class App : Application
         MainWindow.ScheduleDonatePrompt();
         AppInstance.GetCurrent().Activated += (_, _) => dispatcher.TryEnqueue(MainWindow.BringToFront);
 
+        DockerWatcher.Start();
         _ = Updates.ShowWhatsNewOnceAsync();
         _ = Task.Run(() => Backups.RemoveOlderThan(Settings.KeepBackupsDays));
     }
