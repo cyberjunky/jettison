@@ -86,7 +86,7 @@ public partial class SetupWindow : Window
                 "Sign in to Windows with an administrator account and run Setup again.", null, null, "Close");
         else if (installed is not null)
             ShowStep($"Update Jettison to {latest}", $"Version {installed} is installed now. Your settings and backups are kept.\n\n" +
-                "Jettison is closed if it is open.", "Update", InstallAsync);
+                "If Jettison is open, Setup will close it.", "Update", InstallAsync);
         else
             ShowStep($"Install Jettison {latest}", "Finds temporary files, old logs, leftovers of removed programs and dead registry entries.\n\n" +
                 "Setup downloads about 80 MB and installs the app.", "Install", InstallAsync);

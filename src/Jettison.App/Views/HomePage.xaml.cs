@@ -139,7 +139,7 @@ public sealed partial class HomePage : Page
             + (report.Skipped > 0 ? $" {Format.Count(report.Skipped, "item")} stayed, mostly because Windows or a program is using them. That is normal; the log has the details." : "")
             + (report.BackupFolder is not null ? " You can restore from Backups." : "")
             + (App.Current.Settings.ShrinkDockerDisk && report.ShrinkDockerDisk
-                ? $"{(report.DockerFreed > 0 ? $" {Format.Bytes(report.DockerFreed)} was removed in Docker." : "")} Windows gets the space in Docker back by itself, a few minutes after the last container stops. You do not have to do anything; if you close Jettison, it goes on the next time." : "")
+                ? $"{(report.DockerFreed > 0 ? $" {Format.Bytes(report.DockerFreed)} was removed from Docker." : "")} The disk space is freed automatically a few minutes after your last container stops. If you close Jettison before then, it continues the next time you open it." : "")
             + (report.Done.Any(f => f is RegistryFinding) ? " Windows can keep using some removed registry entries until you restart." : "");
     }
 

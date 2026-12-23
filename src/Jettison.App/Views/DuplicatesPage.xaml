@@ -17,13 +17,13 @@
       <StackPanel>
         <TextBlock Text="Duplicates" Style="{StaticResource PageHeaderStyle}" />
         <TextBlock Style="{StaticResource SecondaryTextStyle}" FontSize="14"
-                   Text="Files of 1 MB and more with exactly the same contents, whatever their name. Windows, programs and their data, hidden folders and files that are only online are left out." />
+                   Text="Find files of 1 MB or larger with identical contents, even if their names differ. Windows and program files, hidden folders and online-only files are skipped." />
       </StackPanel>
       <local:LocationBar x:Name="Location" Grid.Row="1" />
       <StackPanel x:Name="Choices" Grid.Row="2" Orientation="Horizontal" Spacing="8">
-        <Button Content="Keep the oldest of each" Click="OnKeepOldest" ToolTipService.ToolTip="Selects all other copies" />
-        <Button Content="Keep the newest of each" Click="OnKeepNewest" ToolTipService.ToolTip="Selects all other copies" />
-        <Button Content="Select nothing" Click="OnSelectNothing" />
+        <Button Content="Keep oldest copies" Click="OnKeepOldest" ToolTipService.ToolTip="Selects all other copies" />
+        <Button Content="Keep newest copies" Click="OnKeepNewest" ToolTipService.ToolTip="Selects all other copies" />
+        <Button Content="Clear selection" Click="OnSelectNothing" />
       </StackPanel>
       <ListView x:Name="Groups" Grid.Row="3" SelectionMode="None">
         <ListView.ItemContainerStyle>

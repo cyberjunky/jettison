@@ -45,9 +45,9 @@ public sealed class DockerWatcher(App app)
             app.Settings.ShrinkDockerDisk = false;
             app.SaveSettings();
             if (result.State == ShrinkState.Done)
-                app.MainWindow?.ShowInfo(InfoBarSeverity.Success, "", $"Windows got {Format.Bytes(result.Freed)} back from Docker.");
+                app.MainWindow?.ShowInfo(InfoBarSeverity.Success, "", $"Docker cleanup finished: {Format.Bytes(result.Freed)} of disk space freed.");
             else if (result.State == ShrinkState.Failed)
-                app.MainWindow?.ShowInfo(InfoBarSeverity.Warning, "Docker's disk file could not be made smaller", result.Problem ?? "");
+                app.MainWindow?.ShowInfo(InfoBarSeverity.Warning, "Docker's disk file could not be shrunk", result.Problem ?? "");
             app.Session.NotifyChanged();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { CrashLog.Write("Docker", ex); }   // try again at the next tick

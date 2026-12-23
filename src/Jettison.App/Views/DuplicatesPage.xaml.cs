@@ -13,7 +13,7 @@ public sealed class DuplicateItem(DuplicateGroup group, DiskTool tool, Action ch
 {
     public DuplicateGroup Group => group;
     public string Title => group.Files[0].Name;
-    public string Detail => $"{group.Files.Count} × {Format.Bytes(group.Size)} · {Format.Bytes(group.Extra)} extra";
+    public string Detail => $"{group.Files.Count} × {Format.Bytes(group.Size)} · {Format.Bytes(group.Extra)} can be freed";
     public List<DiskFileItem> Files { get; } =
         [.. group.Files.Select(f => new DiskFileItem(f, tool, changed, x => group.Files.Any(other => other != x && !tool.Selected.Contains(other))))];
 }
@@ -46,13 +46,13 @@ public sealed partial class DuplicatesPage : Page
         _items = result?.Take(MostGroups).Select(g => new DuplicateItem(g, _tool, ShowSelection)).ToList() ?? [];
         Groups.ItemsSource = _items;
         Choices.Visibility = Ui.VisibleIf(_items.Count > 0);
-        Empty.Text = _tool.IsBusy ? "" : result is null ? "Choose where to look and click Scan. A scan only looks." : result.Count == 0 ? "No duplicates found." : "";
+        Empty.Text = _tool.IsBusy ? "" : result is null ? "Choose a location and click Scan. Scanning does not change anything." : result.Count == 0 ? "No duplicates found." : "";
         ShowSelection();
     }
 
     private void ShowSelection() => Bar.Refresh(_tool, _tool.Result is { Count: > 0 },
-        _tool.Result is not { } result ? "" : $"{Format.Count(result.Count, "file")} with copies, {Format.Bytes(result.Sum(g => g.Extra))} extra"
-            + (result.Count > MostGroups ? $". The {MostGroups:N0} largest are shown." : ""));
+        _tool.Result is not { } result ? "" : $"{Format.Count(result.Count, "file")} with duplicates, {Format.Bytes(result.Sum(g => g.Extra))} can be freed"
+            + (result.Count > MostGroups ? $". Only the largest {MostGroups:N0} are shown." : ""));
 
     private void Select(Func<DuplicateGroup, IEnumerable<DiskFile>> extra)
     {

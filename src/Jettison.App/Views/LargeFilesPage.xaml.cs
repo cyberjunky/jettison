@@ -84,7 +84,7 @@ public sealed partial class LargeFilesPage : Page
     {
         Location.Refresh();
         var result = _tool.IsBusy ? null : _tool.Result;
-        Empty.Text = _tool.IsBusy ? "" : result is null ? "Choose where to look and click Scan. A scan only looks." : result.Files.Count == 0 ? "Nothing found." : "";
+        Empty.Text = _tool.IsBusy ? "" : result is null ? "Choose a location and click Scan. Scanning does not change anything." : result.Files.Count == 0 ? "Nothing found." : "";
         Files.ItemsSource = result?.Files.Select(f => new DiskFileItem(f, _tool, ShowSelection)).ToList();
         ShowView();
         ShowSelection();
@@ -104,8 +104,8 @@ public sealed partial class LargeFilesPage : Page
     }
 
     private void ShowSelection() => Bar.Refresh(_tool, _tool.Result is not null,
-        _tool.Result is not { } result ? "" : $"The {Format.Count(result.Files.Count, "largest file")} of {result.Root.Files:N0}, in total {Format.Bytes(result.Root.Size)}"
-            + (CleanSession.IsElevated ? "" : ". Folders that need administrator rights are not counted."));
+        _tool.Result is not { } result ? "" : $"Showing the largest {result.Files.Count:N0} of {Format.Count(result.Root.Files, "file")} ({Format.Bytes(result.Root.Size)} in total)"
+            + (CleanSession.IsElevated ? "" : ". Folders that require administrator rights are not included."));
 
     private void OpenFolder(FolderUsage folder)
     {

@@ -2,6 +2,11 @@
 
 All notable changes to Jettison are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.2] - 2026-12-23
+
+- Clearer texts in *Large files*, *Duplicates*, *Activity* and Setup, and for Docker.
+- The buttons of the window were higher than the title bar.
+
 ## [0.3.1] - 2026-12-18
 
 - Docker: Windows really gets the space back of what you clean in Docker. Jettison waits until Docker does not use its disk file, a few minutes after the last container stops, and then makes it smaller. It never stops Docker, and you do not have to do anything.

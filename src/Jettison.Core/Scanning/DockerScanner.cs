@@ -19,7 +19,7 @@ public sealed class DockerScanner(CleanContext context)
         "Data of containers that are gone, such as databases. This cannot be undone: only remove what you recognize.", "", Safety.Careful);
 
     public static Category Disk { get; } = Cat("docker.disk", "Unused space in Docker's disk file",
-        "Space of things that were removed in Docker before, but that Windows did not get back. Nothing in Docker is removed. Docker is not stopped: if it is busy, this waits until it is not.", "\uEDA2");
+        "Space left over from items already removed from Docker. Cleaning it removes nothing from Docker and does not stop it. If Docker is in use, Jettison waits until it is idle.", "\uEDA2");
 
     public static IReadOnlyList<Category> Categories { get; } = [Containers, Dangling, Images, BuildCache, Volumes, Disk];
 

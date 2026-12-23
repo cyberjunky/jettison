@@ -49,9 +49,9 @@ public abstract partial class DiskTool(App app) : ObservableObject
         var files = Selected.ToList();
         if (IsBusy || files.Count == 0) return;
         string amount = $"{Format.Count(files.Count, "file")}, {Format.Bytes(files.Sum(f => f.Size))}";
-        string copies = Groups is null ? "" : "\n\nAt least one copy of every file stays.";
+        string copies = Groups is null ? "" : "\n\nAt least one copy of each file is always kept.";
         if (!await Ui.ConfirmAsync("Move to the Recycle Bin?",
-                $"{amount}.\n\nYou can put them back from the Recycle Bin. The space is free after you empty it.{copies}", "Move")) return;
+                $"{amount}.\n\nYou can restore them from the Recycle Bin. The space is freed when you empty it.{copies}", "Move")) return;
         await RunAsync("The files could not be moved", async ct =>
         {
             nint window = WinRT.Interop.WindowNative.GetWindowHandle(app.MainWindow);
@@ -59,9 +59,9 @@ public abstract partial class DiskTool(App app) : ObservableObject
             var report = await new FileMover(app.Session.CreateContext(), app.Data).MoveAsync(files, Groups, window, progress, ct);
             Forget(report.Moved);
             Selected.ExceptWith(report.Moved);
-            string kept = report.Kept == 0 ? "" : $" {Format.Count(report.Kept, "file")} stayed; the log in Activity tells why.";
+            string kept = report.Kept == 0 ? "" : $" {Format.Count(report.Kept, "file")} {(report.Kept == 1 ? "was" : "were")} not moved. See the log in Activity for details.";
             app.MainWindow?.ShowInfo(report.Kept > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success, "",
-                $"{Format.Count(report.Moved.Count, "file")} ({Format.Bytes(report.Size)}) moved to the Recycle Bin. Empty it to free the space.{kept}");
+                $"{Format.Count(report.Moved.Count, "file")} ({Format.Bytes(report.Size)}) moved to the Recycle Bin. Empty it to free up the space.{kept}");
         });
     }
 

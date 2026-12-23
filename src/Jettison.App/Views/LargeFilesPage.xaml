@@ -25,7 +25,7 @@
       <StackPanel>
         <TextBlock Text="Large files" Style="{StaticResource PageHeaderStyle}" />
         <TextBlock Style="{StaticResource SecondaryTextStyle}" FontSize="14"
-                   Text="Shows which files and folders take the most space. Files of Windows and programs are listed too, but you can only select your own." />
+                   Text="See which files and folders take up the most space. Windows and program files are shown too, but you can only select your own files." />
       </StackPanel>
       <local:LocationBar x:Name="Location" Grid.Row="1" />
       <SelectorBar x:Name="Views" Grid.Row="2" Margin="-12,0,0,0" SelectionChanged="OnViewChanged">
