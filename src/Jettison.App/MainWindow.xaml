@@ -56,6 +56,22 @@
           <NavigationViewItem.Icon><FontIcon Glyph="&#xE8C8;" /></NavigationViewItem.Icon>
         </NavigationViewItem>
         <NavigationViewItemSeparator />
+        <NavigationViewItem Content="Privacy and ads" Tag="privacy">
+          <NavigationViewItem.Icon><FontIcon Glyph="&#xE72E;" /></NavigationViewItem.Icon>
+        </NavigationViewItem>
+        <NavigationViewItem Content="Copilot and AI" Tag="ai">
+          <NavigationViewItem.Icon><FontIcon Glyph="&#xE945;" /></NavigationViewItem.Icon>
+        </NavigationViewItem>
+        <NavigationViewItem Content="Taskbar and Start" Tag="taskbar">
+          <NavigationViewItem.Icon><FontIcon Glyph="&#xE90E;" /></NavigationViewItem.Icon>
+        </NavigationViewItem>
+        <NavigationViewItem Content="File Explorer" Tag="explorer">
+          <NavigationViewItem.Icon><FontIcon Glyph="&#xEC50;" /></NavigationViewItem.Icon>
+        </NavigationViewItem>
+        <NavigationViewItem Content="System" Tag="system">
+          <NavigationViewItem.Icon><FontIcon Glyph="&#xE770;" /></NavigationViewItem.Icon>
+        </NavigationViewItem>
+        <NavigationViewItemSeparator />
         <NavigationViewItem Content="Backups" Tag="backups">
           <NavigationViewItem.Icon><FontIcon Glyph="&#xE777;" /></NavigationViewItem.Icon>
         </NavigationViewItem>

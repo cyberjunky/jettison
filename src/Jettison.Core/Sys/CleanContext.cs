@@ -143,6 +143,14 @@ public sealed partial class CleanContext
         catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return null; }
     }
 
+    /// <summary>Opens a key to write in, and makes it first if it does not exist. Throws if that is not allowed.</summary>
+    public RegistryKey CreateKey(RegistryHive hive, string subKey)
+    {
+        if (_registrySandbox is not null) return Registry.CurrentUser.CreateSubKey($@"{_registrySandbox}\{hive}\{subKey}");
+        using var root = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
+        return root.CreateSubKey(subKey);
+    }
+
     /// <summary>The full name of a key as regedit shows it.</summary>
     public static string KeyName(RegistryHive hive, string subKey) =>
         (hive == RegistryHive.CurrentUser ? @"HKEY_CURRENT_USER\" : @"HKEY_LOCAL_MACHINE\") + subKey;

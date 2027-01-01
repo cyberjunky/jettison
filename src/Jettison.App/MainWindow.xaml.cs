@@ -2,6 +2,7 @@ using Jettison.App.Services;
 using Jettison.App.Views;
 using Jettison.Core.Config;
 using Jettison.Core.Model;
+using Jettison.Core.Tweaks;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -13,7 +14,7 @@ namespace Jettison.App;
 
 public sealed partial class MainWindow : Window
 {
-    /// <summary>Every page of the menu; the three kinds of findings share one page.</summary>
+    /// <summary>Every page of the menu; the three kinds of findings share one page, and so do the tweaks.</summary>
     private static readonly Dictionary<string, (Type Page, object? Parameter)> Pages = new()
     {
         ["home"] = (typeof(HomePage), null),
@@ -22,6 +23,11 @@ public sealed partial class MainWindow : Window
         ["registry"] = (typeof(AreaPage), CleanArea.Registry),
         ["large"] = (typeof(LargeFilesPage), null),
         ["duplicates"] = (typeof(DuplicatesPage), null),
+        ["privacy"] = (typeof(TweaksPage), TweakGroup.Privacy),
+        ["ai"] = (typeof(TweaksPage), TweakGroup.Ai),
+        ["taskbar"] = (typeof(TweaksPage), TweakGroup.Taskbar),
+        ["explorer"] = (typeof(TweaksPage), TweakGroup.Explorer),
+        ["system"] = (typeof(TweaksPage), TweakGroup.System),
         ["backups"] = (typeof(BackupsPage), null),
         ["activity"] = (typeof(ActivityPage), null),
         ["settings"] = (typeof(SettingsPage), null),
@@ -38,14 +44,14 @@ public sealed partial class MainWindow : Window
         AppWindow.SetIcon(App.IconPath);
         SetInitialSize();
 
-        if (CleanSessionUserDiffers())
+        if (RunsAsAnotherUser())
             ShowInfo(InfoBarSeverity.Warning, "Jettison runs as another user",
                 $"Your own temporary files and settings are not found: this is the account {Environment.UserName}, not the account that is signed in.");
 
         Navigate(Program.StartPage is { } page && Pages.ContainsKey(page) ? page : "home");
     }
 
-    private static bool CleanSessionUserDiffers() =>
+    public static bool RunsAsAnotherUser() =>
         Native.Session.SignedInUser() is { Length: > 0 } user && !user.Equals(Environment.UserName, StringComparison.OrdinalIgnoreCase);
 
     public void Navigate(string tag)

@@ -2,6 +2,11 @@
 
 All notable changes to Jettison are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- Tweaks for Windows, on five new pages in the menu: switches for privacy and ads, Copilot and AI, the taskbar and Start, File Explorer, and the system. Each one says what it does and shows what it changes in the registry.
+- Every tweak can be undone. Jettison remembers what you had before and puts exactly that back; *Undo all* does this for a whole page.
+
 ## [0.3.2] - 2026-12-23
 
 - Clearer texts in *Large files*, *Duplicates*, *Activity* and Setup, and for Docker.

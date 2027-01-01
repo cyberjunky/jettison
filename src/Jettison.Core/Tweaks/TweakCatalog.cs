@@ -1,0 +1,212 @@
+using Microsoft.Win32;
+
+namespace Jettison.Core.Tweaks;
+
+/// <summary>
+/// Everything on the tweak pages.
+/// Left out on purpose: what cannot be undone (removing apps, Recall: Windows deletes its snapshots), and what makes
+/// the PC less safe (Defender, BitLocker, driver updates).
+/// </summary>
+public static class TweakCatalog
+{
+    private const RegistryHive User = RegistryHive.CurrentUser, Machine = RegistryHive.LocalMachine;
+    private const string Cv = @"Software\Microsoft\Windows\CurrentVersion";
+    private const string Advanced = Cv + @"\Explorer\Advanced";
+    private const string Content = Cv + @"\ContentDeliveryManager";
+    private const string Edge = @"SOFTWARE\Policies\Microsoft\Edge";
+    private const int Windows11 = 22000, Windows11_22H2 = 22621, Windows11_23H2 = 22631;
+
+    private static TweakValue[] Values(RegistryHive hive, string key, int on, int? normal, params string[] names) =>
+        [.. names.Select(n => new TweakValue(hive, key, n, on, normal))];
+
+    public static IReadOnlyList<Tweak> All { get; } =
+    [
+        // ---------------------------------------------------------------- privacy and ads
+        new("ads.id", TweakGroup.Privacy, "Block the advertising ID",
+            "Apps can no longer use your advertising ID to show personal ads. You still see ads, but they are not based on what you do in other apps.",
+            TweakEffect.Now,
+            new TweakValue(User, Cv + @"\AdvertisingInfo", "Enabled", 0, 1)),
+        new("ads.tips", TweakGroup.Privacy, "Hide tips and suggestions in Windows",
+            "Turns off the tips, suggested apps and \"finish setting up your PC\" screens in Start, Settings, File Explorer and notifications.",
+            TweakEffect.SignIn,
+            [
+                .. Values(User, Content, 0, 1, "SubscribedContent-310093Enabled", "SubscribedContent-338388Enabled", "SystemPaneSuggestionsEnabled",
+                    "SubscribedContent-338389Enabled", "SoftLandingEnabled", "SubscribedContent-338393Enabled", "SubscribedContent-353694Enabled",
+                    "SubscribedContent-353696Enabled", "SubscribedContent-353698Enabled"),
+                .. Values(User, Advanced, 0, 1, "Start_IrisRecommendations", "ShowSyncProviderNotifications", "Start_AccountNotifications"),
+                new(User, Cv + @"\UserProfileEngagement", "ScoobeSystemSettingEnabled", 0, 1),
+                new(User, Cv + @"\SystemSettings\AccountNotifications", "EnableAccountNotifications", 0, 1),
+                new(User, Cv + @"\Notifications\Settings\Windows.SystemToast.Suggested", "Enabled", 0, 1),
+            ]),
+        new("ads.apps", TweakGroup.Privacy, "Stop apps that install themselves",
+            "Windows no longer installs suggested apps and games without asking. Apps that are already installed stay.",
+            TweakEffect.Now,
+            Values(User, Content, 0, 1, "SilentInstalledAppsEnabled", "PreInstalledAppsEnabled", "OemPreInstalledAppsEnabled")),
+        new("ads.lockscreen", TweakGroup.Privacy, "Hide tips on the lock screen",
+            "Hides the fun facts and tips on the lock screen. Your picture stays.",
+            TweakEffect.Now,
+            Values(User, Content, 0, 1, "SubscribedContent-338387Enabled", "RotatingLockScreenOverlayEnabled")),
+        new("ads.settings", TweakGroup.Privacy, "Hide Microsoft 365 ads in Settings",
+            "Hides the offers for Microsoft 365 on the home page of Windows Settings.",
+            TweakEffect.App,
+            new TweakValue(Machine, @"SOFTWARE\Policies\Microsoft\Windows\CloudContent", "DisableConsumerAccountStateContent", 1)) { MinBuild = Windows11 },
+        new("ads.edge", TweakGroup.Privacy, "Hide ads and offers in Edge",
+            "Turns off the news and sponsored links on the new tab page, shopping offers, Rewards, recommendations and requests to make Edge your default browser.",
+            TweakEffect.App,
+            [
+                .. Values(Machine, Edge, 0, null, "NewTabPageContentEnabled", "EdgeShoppingAssistantEnabled", "ShowRecommendationsEnabled",
+                    "ShowMicrosoftRewards", "DefaultBrowserSettingEnabled", "DefaultBrowserSettingsCampaignEnabled",
+                    "SpotlightExperiencesAndRecommendationsEnabled", "ShowAcrobatSubscriptionButton", "AddressBarTrendingSuggestEnabled",
+                    "ShowPDFDefaultRecommendationsEnabled", "MicrosoftEdgeInsiderPromotionEnabled", "WalletDonationEnabled"),
+                new(Machine, Edge, "NewTabPageHideDefaultTopSites", 1),
+            ]),
+        new("privacy.diagnostics", TweakGroup.Privacy, "Send less diagnostic data",
+            "Windows sends only the required data about your PC to Microsoft, does not use it for personal tips, and no longer asks for feedback. Windows Home and Pro always send the required data. Windows Insiders may not get new builds while this is on.",
+            TweakEffect.Restart,
+            new TweakValue(Machine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection", "AllowTelemetry", 0),
+            new TweakValue(Machine, @"SOFTWARE\Policies\Microsoft\Windows\DataCollection", "DoNotShowFeedbackNotifications", 1),
+            new TweakValue(User, Cv + @"\Privacy", "TailoredExperiencesWithDiagnosticDataEnabled", 0, 1),
+            new TweakValue(User, @"Software\Microsoft\Siuf\Rules", "NumberOfSIUFInPeriod", 0)),
+        new("privacy.typing", TweakGroup.Privacy, "Stop learning from typing and handwriting",
+            "Windows no longer collects what you type and write to improve its suggestions. Suggestions can become less personal.",
+            TweakEffect.SignIn,
+            new TweakValue(User, @"Software\Microsoft\Input\TIPC", "Enabled", 0, 1),
+            new TweakValue(User, @"Software\Microsoft\InputPersonalization", "RestrictImplicitInkCollection", 1),
+            new TweakValue(User, @"Software\Microsoft\InputPersonalization", "RestrictImplicitTextCollection", 1),
+            new TweakValue(User, @"Software\Microsoft\InputPersonalization\TrainedDataStore", "HarvestContacts", 0, 1)),
+        new("privacy.activity", TweakGroup.Privacy, "Stop keeping activity history",
+            "Windows no longer keeps track of the apps, files and websites you open.",
+            TweakEffect.Restart,
+            Values(Machine, @"SOFTWARE\Policies\Microsoft\Windows\System", 0, null, "PublishUserActivities", "UploadUserActivities")),
+
+        // ---------------------------------------------------------------- Copilot and AI
+        new("ai.copilot", TweakGroup.Ai, "Turn off Windows Copilot",
+            "Hides Copilot on the taskbar and in the right-click menu, and turns off the Copilot that is part of Windows. The separate Copilot app stays installed.",
+            TweakEffect.Explorer,
+            [
+                new(User, Advanced, "ShowCopilotButton", 0, 1),
+                .. Values(User, Advanced, 0, null, "CopilotPWAPin", "TaskbarCompanion", "ShowCopilotNudges"),
+                new(User, @"Software\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1),
+                new(Machine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1),
+                new(Machine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked", "{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}", ""),
+            ]) { MinBuild = Windows11_22H2 },
+        new("ai.clicktodo", TweakGroup.Ai, "Turn off Click to Do",
+            "Windows no longer looks at the text and pictures on your screen to suggest actions. Only Copilot+ PCs have this.",
+            TweakEffect.SignIn,
+            new TweakValue(User, @"Software\Policies\Microsoft\Windows\WindowsAI", "DisableClickToDo", 1),
+            new TweakValue(Machine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "DisableClickToDo", 1)) { MinBuild = Windows11_22H2 },
+        new("ai.edge", TweakGroup.Ai, "Turn off AI in Edge",
+            "Turns off Copilot, the sidebar, writing help, AI themes and AI search of your history in Microsoft Edge.",
+            TweakEffect.App,
+            [
+                .. Values(Machine, Edge, 0, null, "CopilotCDPPageContext", "CopilotPageContext", "HubsSidebarEnabled", "Microsoft365CopilotChatIconEnabled",
+                    "EdgeEntraCopilotPageContext", "EdgeHistoryAISearchEnabled", "ComposeInlineEnabled", "NewTabPageBingChatEnabled", "BuiltInAIAPIsEnabled",
+                    "AIGenThemesEnabled", "ShareBrowsingHistoryWithCopilotSearchAllowed", "CopilotAddressBarSuggestionsEnabled", "CopilotNewTabPageEnabled"),
+                new(Machine, Edge, "GenAILocalFoundationalModelSettings", 1),
+            ]),
+        new("ai.paint", TweakGroup.Ai, "Turn off AI in Paint",
+            "Turns off Cocreator, Image Creator, generative fill and erase, and removing the background.",
+            TweakEffect.App,
+            Values(Machine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint", 1, null,
+                "DisableCocreator", "DisableGenerativeFill", "DisableImageCreator", "DisableGenerativeErase", "DisableRemoveBackground")) { MinBuild = Windows11_22H2 },
+        new("ai.notepad", TweakGroup.Ai, "Turn off AI in Notepad",
+            "Turns off writing, rewriting and summarizing with Copilot in Notepad.",
+            TweakEffect.App,
+            new TweakValue(Machine, @"SOFTWARE\Policies\WindowsNotepad", "DisableAIFeatures", 1)) { MinBuild = Windows11_22H2 },
+
+        // ---------------------------------------------------------------- taskbar and Start
+        new("taskbar.left", TweakGroup.Taskbar, "Put taskbar icons on the left",
+            "Puts the Start button and the icons on the left, as in Windows 10.",
+            TweakEffect.Explorer,
+            new TweakValue(User, Advanced, "TaskbarAl", 0)) { MinBuild = Windows11 },
+        new("taskbar.search", TweakGroup.Taskbar, "Hide the search box",
+            "Removes search from the taskbar. You can still search: open Start and type.",
+            TweakEffect.Explorer,
+            new TweakValue(User, Cv + @"\Search", "SearchboxTaskbarMode", 0, 2)) { MinBuild = Windows11 },
+        new("taskbar.taskview", TweakGroup.Taskbar, "Hide the Task view button",
+            "Removes the button from the taskbar. Windows key + Tab still works.",
+            TweakEffect.Explorer,
+            new TweakValue(User, Advanced, "ShowTaskViewButton", 0, 1)) { MinBuild = Windows11 },
+        new("taskbar.labels", TweakGroup.Taskbar, "Show every window with its name",
+            "Each window gets its own button with its title, instead of one icon for each app.",
+            TweakEffect.Explorer,
+            new TweakValue(User, Advanced, "TaskbarGlomLevel", 2, 0)) { MinBuild = Windows11_22H2 },
+        new("taskbar.lastactive", TweakGroup.Taskbar, "Open the last window with one click",
+            "Clicking an app with more than one window opens the window you used last. Click again for the next one. Point at the icon to see all of them.",
+            TweakEffect.Explorer,
+            new TweakValue(User, Advanced, "LastActiveClick", 1)) { MinBuild = Windows11 },
+        new("taskbar.endtask", TweakGroup.Taskbar, "Add End task to the taskbar menu",
+            "Adds End task to the right-click menu of an app on the taskbar, to close an app that hangs. Unsaved work in that app is lost when you use it.",
+            TweakEffect.Explorer,
+            new TweakValue(User, Advanced + @"\TaskbarDeveloperSettings", "TaskbarEndTask", 1, 0)) { MinBuild = Windows11_23H2 },
+        new("start.web", TweakGroup.Taskbar, "Hide web results in Start",
+            "Searching in Start only finds apps, files and settings on this PC, and no longer sends what you type to Bing.",
+            TweakEffect.Explorer,
+            new TweakValue(User, @"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1)),
+        new("start.tracking", TweakGroup.Taskbar, "Stop tracking which apps you start",
+            "Windows no longer remembers which apps you open. Start cannot show your most used apps any more.",
+            TweakEffect.Explorer,
+            new TweakValue(User, Advanced, "Start_TrackProgs", 0, 1)),
+
+        // ---------------------------------------------------------------- File Explorer
+        new("explorer.extensions", TweakGroup.Explorer, "Show file name extensions",
+            "Shows the full name, such as photo.jpg.exe. This makes it easier to notice a program that pretends to be a picture or document.",
+            TweakEffect.Explorer,
+            new TweakValue(User, Advanced, "HideFileExt", 0, 1)),
+        new("explorer.hidden", TweakGroup.Explorer, "Show hidden files",
+            "Shows hidden files and folders, such as AppData. Protected files of Windows stay hidden.",
+            TweakEffect.Explorer,
+            new TweakValue(User, Advanced, "Hidden", 1, 2)),
+        new("explorer.menu", TweakGroup.Explorer, "Show the full right-click menu",
+            "Right-clicking shows all commands at once, as in Windows 10, without Show more options.",
+            TweakEffect.Explorer,
+            new TweakValue(User, @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32", "", "", null, OwnKeys: 2),
+            new TweakValue(User, @"Software\Classes\CLSID\{51668040-5e31-4023-bbe3-149163bd80f1}\InprocServer32", "", "", null, OwnKeys: 2)) { MinBuild = Windows11 },
+        new("explorer.thispc", TweakGroup.Explorer, "Open on This PC",
+            "File Explorer starts with your drives instead of Home.",
+            TweakEffect.Explorer,
+            new TweakValue(User, Advanced, "LaunchTo", 1)),
+        new("explorer.home", TweakGroup.Explorer, "Hide Home",
+            "Removes Home from the list on the left of File Explorer.",
+            TweakEffect.Explorer,
+            new TweakValue(User, @"Software\Classes\CLSID\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}", "System.IsPinnedToNameSpaceTree", 0, 1)) { MinBuild = Windows11 },
+        new("explorer.gallery", TweakGroup.Explorer, "Hide Gallery",
+            "Removes Gallery from the list on the left of File Explorer. Your pictures stay where they are.",
+            TweakEffect.Explorer,
+            new TweakValue(User, @"Software\Classes\CLSID\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}", "System.IsPinnedToNameSpaceTree", 0, 1)) { MinBuild = Windows11 },
+
+        // ---------------------------------------------------------------- system
+        new("system.startupdelay", TweakGroup.System, "Start startup apps right away",
+            "Windows waits a few seconds after you sign in before it opens startup apps. This removes the wait. A slow PC can respond slower just after you sign in.",
+            TweakEffect.SignIn,
+            Values(User, Cv + @"\Explorer\Serialize", 0, null, "Startupdelayinmsec", "WaitForIdleState")),
+        new("system.edgestartup", TweakGroup.System, "Keep Edge closed until you open it",
+            "Edge no longer starts together with Windows, and no longer keeps running after you close it. The first time you open Edge can take a little longer.",
+            TweakEffect.Restart,
+            Values(Machine, Edge, 0, null, "StartupBoostEnabled", "BackgroundModeEnabled")),
+        new("system.faststartup", TweakGroup.System, "Shut down completely",
+            "Turns off Fast Startup, so Windows starts fresh after every shutdown. Helps with devices that act up and with dual boot. Starting takes a little longer.",
+            TweakEffect.Restart,
+            new TweakValue(Machine, @"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 0, 1)),
+        new("system.restart", TweakGroup.System, "Stop restarts for updates while you are signed in",
+            "Updates are still downloaded and installed, but Windows waits with the restart while someone is signed in. It can still restart when the deadline of an update has passed, so restart now and then.",
+            TweakEffect.Restart,
+            new TweakValue(Machine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU", "NoAutoRebootWithLoggedOnUsers", 1),
+            new TweakValue(Machine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU", "AUOptions", 4)),
+        new("system.recording", TweakGroup.System, "Turn off game recording",
+            "Xbox Game Bar can no longer record games or your screen, also not in the background. Recordings you already have stay.",
+            TweakEffect.Restart,
+            new TweakValue(User, @"System\GameConfigStore", "GameDVR_Enabled", 0, 1),
+            new TweakValue(User, Cv + @"\GameDVR", "AppCaptureEnabled", 0, 1),
+            new TweakValue(Machine, @"SOFTWARE\Policies\Microsoft\Windows\GameDVR", "AllowGameDVR", 0)),
+        new("system.mouse", TweakGroup.System, "Turn off mouse acceleration",
+            "The pointer moves the same distance however fast you move the mouse. Many gamers prefer this. It is Enhance pointer precision in Windows.",
+            TweakEffect.SignIn,
+            new TweakValue(User, @"Control Panel\Mouse", "MouseSpeed", "0", "1"),
+            new TweakValue(User, @"Control Panel\Mouse", "MouseThreshold1", "0", "6"),
+            new TweakValue(User, @"Control Panel\Mouse", "MouseThreshold2", "0", "10")),
+    ];
+
+    /// <summary>The tweaks that do something on this version of Windows.</summary>
+    public static IEnumerable<Tweak> For(TweakGroup group, int build) => All.Where(t => t.Group == group && build >= t.MinBuild);
+}

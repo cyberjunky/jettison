@@ -110,6 +110,7 @@ public sealed record RunRecord(DateTime Started, DateTime Finished, string Kind,
     bool Cancelled, string? LogFile);
 
 [JsonSerializable(typeof(Settings))]
+[JsonSerializable(typeof(Dictionary<string, Tweaks.SavedTweak>))]
 [JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]
 internal sealed partial class CoreJson : JsonSerializerContext;
 

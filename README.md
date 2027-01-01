@@ -76,6 +76,27 @@ What you select goes to the Recycle Bin, so the space is free after you empty it
 
 **Docker** is only looked at while it runs; Jettison does not start it. It asks the Docker Engine on your own PC and never forces anything, so what a container uses stays. Nothing of Docker can be backed up. Docker Desktop keeps everything in one disk file, which does not get smaller by itself. After cleaning in Docker, Jettison waits until Docker does not use that file, normally about 5 minutes after the last container stops, and then makes it smaller. It never stops or starts Docker. If you close Jettison first, it does this the next time it is open. This works with the WSL 2 engine.
 
+## Windows tweaks
+
+Five pages with switches for Windows itself. Nothing is switched on for you.
+
+| | For example |
+|---|---|
+| **Privacy and ads** | No advertising ID, no tips and suggested apps, no ads in Settings and Edge, less diagnostic data, no activity history |
+| **Copilot and AI** | Turn off Windows Copilot, Click to Do, and AI in Edge, Paint and Notepad |
+| **Taskbar and Start** | Icons on the left, hide search and Task view, window names, *End task*, no web results in Start |
+| **File Explorer** | File name extensions, hidden files, the full right-click menu, open on This PC, hide Home and Gallery |
+| **System** | No wait for startup apps, full shutdown, no restart for updates while you are signed in, no game recording, no mouse acceleration |
+
+![Windows tweaks](docs/screenshots/tweaks.png)
+
+- **Clear.** Each switch says what it does and when you see it. Open a row for the exact registry values.
+- **Undo.** Before a change, Jettison saves what you had in `%LocalAppData%\Jettison\tweaks.json`. Switching off puts exactly that back. What you changed yourself since then stays. If a tweak was already on before you used Jettison, Jettison asks first, and switching it off sets the default of Windows.
+- **Administrator.** Switches with this label change the whole PC or a policy of Windows, and need *Restart as administrator*. With a policy, Windows or Edge can say that your organization manages the setting.
+- **Left out.** What cannot be undone, such as removing apps and turning off Recall (Windows then deletes its snapshots), and what makes your PC less safe.
+
+Undo the tweaks before you remove Jettison if you do not want to keep them.
+
 ## Backups
 
 | Cleaned | Backups are in |
@@ -109,7 +130,7 @@ The tests run on a made-up PC in a temporary folder and a registry key of their 
 
 | | |
 |---|---|
-| `src/Jettison.Core` | Scanning, cleaning, backup. To add something to clean, add a rule to [FileRules.cs](src/Jettison.Core/Scanning/FileRules.cs). |
+| `src/Jettison.Core` | Scanning, cleaning, backup. To add something to clean, add a rule to [FileRules.cs](src/Jettison.Core/Scanning/FileRules.cs). Tweaks are in [TweakCatalog.cs](src/Jettison.Core/Tweaks/TweakCatalog.cs). |
 | `src/Jettison.App` | The WinUI 3 app |
 | `src/Jettison.Setup` | JettisonSetup.exe |
 
